@@ -163,4 +163,34 @@ final class InvoiceRemindersUITests: XCTestCase {
             screenshot(app, "18 \(tab)")
         }
     }
+    /// C15: a named undated fee is included once in the saved invoice.
+    @MainActor
+    func test05_InvoiceFeeAddsToTotal() {
+        let app = launchApp()
+        let due = app.buttons["invoiceDue.create"]
+        require(due, in: app, "A prefilling invoice reminder should exist")
+        due.tap()
+        let addFee = app.buttons["invoice.addFee"]
+        XCTAssertTrue(scrollTo(addFee, in: app), "Additional Fees section should be available")
+        addFee.tap()
+        let name = app.textFields["invoice.feeName"]
+        XCTAssertTrue(scrollTo(name, in: app))
+        name.tap()
+        name.typeText("Administrative fee")
+        let amount = app.textFields["invoice.feeAmount"]
+        XCTAssertTrue(scrollTo(amount, in: app))
+        amount.tap()
+        amount.typeText("150")
+        // Entry is text-backed, so the recalculated total does not depend on
+        // a Return key (the decimal keypad doesn't have one).
+        let create = app.navigationBars["New Invoice"].buttons["Create"]
+        XCTAssertTrue(create.isEnabled)
+        screenshot(app, "19 Invoice fee entered")
+        create.tap()
+        XCTAssertTrue(app.staticTexts["Total due"].waitForExistence(timeout: 10))
+        XCTAssertTrue(text(app, containing: "$5,356.67").exists)
+        let fee = app.staticTexts["Administrative fee"]
+        XCTAssertTrue(scrollTo(fee, in: app), "Saved invoice should display the named fee")
+        screenshot(app, "20 Saved invoice additional fee")
+    }
 }

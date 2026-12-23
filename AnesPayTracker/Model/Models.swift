@@ -19,6 +19,9 @@ final class Employer {
     var paysCaseTimeOnly: Bool = false
     /// Hours paid on a light day at case-time sites. nil = no minimum.
     var dailyMinimumHours: Double?
+    /// Optional second guarantee, triggered strictly above worked hours.
+    var caseRoundUpAfterHours: Int?
+    var caseRoundUpToHours: Int?
     /// Two-character code used in invoice numbers (EN in EN-041326).
     var invoiceCode: String?
     /// Name and address printed under "Invoice for". nil = use `name`.
@@ -233,6 +236,9 @@ final class Shift {
     /// The employer's daily minimum when this shift was saved, so a later
     /// change to the employer never rewrites this shift's pay.
     var guaranteedMinimumHours: Double?
+    /// Frozen conditional guarantee; nil for pre-existing or opted-out shifts.
+    var caseRoundUpAfterHours: Int?
+    var caseRoundUpToHours: Int?
     var baseAmount: Decimal
     var isOnCall: Bool = false
     var onCallAmount: Decimal?
@@ -263,6 +269,8 @@ final class Shift {
         clockOutAt: Date? = nil,
         cases: [ShiftCase]? = nil,
         guaranteedMinimumHours: Double? = nil,
+        caseRoundUpAfterHours: Int? = nil,
+        caseRoundUpToHours: Int? = nil,
         baseAmount: Decimal = 0,
         isOnCall: Bool = false,
         onCallAmount: Decimal? = nil,
@@ -291,6 +299,8 @@ final class Shift {
         self.clockOutAt = clockOutAt
         self.cases = cases
         self.guaranteedMinimumHours = guaranteedMinimumHours
+        self.caseRoundUpAfterHours = caseRoundUpAfterHours
+        self.caseRoundUpToHours = caseRoundUpToHours
         self.baseAmount = baseAmount
         self.isOnCall = isOnCall
         self.onCallAmount = onCallAmount
@@ -336,10 +346,14 @@ final class Shift {
 
     /// Minutes paid: case minutes, raised to the daily minimum on a light day.
     var paidCaseMinutes: Int {
-        CaseTimeCalculator.paidMinutes(caseMinutes: caseMinutes, minimumHours: guaranteedMinimumHours)
+        CaseTimeCalculator.paidMinutes(caseMinutes: caseMinutes, minimumHours: guaranteedMinimumHours, roundUpAfterHours: caseRoundUpAfterHours, roundUpToHours: caseRoundUpToHours)
     }
 
-    /// Extra minutes paid because of the daily minimum (0 on a normal day).
+    var guaranteeLabel: String {
+        CaseTimeCalculator.guaranteeLabel(caseMinutes: caseMinutes, paidMinutes: paidCaseMinutes, minimumHours: guaranteedMinimumHours, roundUpAfterHours: caseRoundUpAfterHours, roundUpToHours: caseRoundUpToHours)
+    }
+
+    /// Extra minutes paid because of a guarantee (0 on a normal day).
     var minimumAdjustmentMinutes: Int { paidCaseMinutes - caseMinutes }
 
     /// Paid time for an hourly shift: "7 h 31 m" for case shifts, "8 hrs" otherwise.

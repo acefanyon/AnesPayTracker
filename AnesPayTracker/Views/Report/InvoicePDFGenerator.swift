@@ -58,6 +58,11 @@ struct InvoicePDFGenerator {
                 for day in document.snapshot.days {
                     drawDay(day, on: canvas)
                 }
+                if let fees = document.snapshot.additionalFees, !fees.isEmpty {
+                    canvas.ensureSpace(40)
+                    canvas.text("Additional fees", font: .systemFont(ofSize: 11, weight: .bold), lineHeight: 18)
+                    for fee in fees { drawCharge(fee, on: canvas) }
+                }
                 drawTotal(document, on: canvas)
                 drawNotes(document, on: canvas)
             }
@@ -155,12 +160,8 @@ struct InvoicePDFGenerator {
         }
         if !day.caseLines.isEmpty { canvas.y += 3 }
 
-        for charge in day.charges {
-            canvas.ensureSpace(16)
-            let description = charge.detail.isEmpty ? charge.label : "\(charge.label): \(charge.detail)"
-            canvas.draw(description, x: canvas.left + 14, y: canvas.y, width: 396, font: rowFont)
-            canvas.draw(Self.money(charge.amountCents), x: canvas.amountX, y: canvas.y, width: canvas.amountWidth - 6, font: rowFont, alignment: .right)
-            canvas.y += 15
+        for charge in day.charges + (day.additionalFees ?? []) {
+            drawCharge(charge, on: canvas)
         }
 
         canvas.ensureSpace(24)
@@ -170,6 +171,20 @@ struct InvoicePDFGenerator {
         canvas.draw("Day total", x: canvas.left + 220, y: canvas.y, width: 190, font: totalFont, alignment: .right)
         canvas.draw(Self.money(day.totalCents), x: canvas.amountX, y: canvas.y, width: canvas.amountWidth - 6, font: totalFont, alignment: .right)
         canvas.y += 24
+    }
+
+    private func drawCharge(_ charge: InvoiceCharge, on canvas: InvoicePDFCanvas) {
+        let font = UIFont.systemFont(ofSize: 10)
+        let description = charge.detail.isEmpty ? charge.label : "\(charge.label): \(charge.detail)"
+        let width: CGFloat = 396
+        let height = ceil((description as NSString).boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil).height)
+        let rowHeight = max(15, height + 4)
+        canvas.ensureSpace(rowHeight)
+        (description as NSString).draw(with: CGRect(x: canvas.left + 14, y: canvas.y, width: width, height: rowHeight),
+            options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font, .foregroundColor: UIColor.black], context: nil)
+        canvas.draw(Self.money(charge.amountCents), x: canvas.amountX, y: canvas.y, width: canvas.amountWidth - 6, font: font, alignment: .right)
+        canvas.y += rowHeight
     }
 
     private func drawTotal(_ document: InvoiceDocument, on canvas: InvoicePDFCanvas) {

@@ -74,7 +74,7 @@ case_line = re.search(r"struct InvoiceCaseLine[^{]*\{(.*?)\n\}", MATH, re.S)
 case_line_fields = sorted(re.findall(r"var (\w+):", case_line.group(1))) if case_line else []
 invoice_model = re.search(r"@Model\s+final class Invoice \{(.*?)\n    init\(", MODELS, re.S)
 invoice_fields = set(re.findall(r"^    var (\w+):", invoice_model.group(1), re.M)) if invoice_model else set()
-day_builder = re.search(r"static func day\(for shift: Shift\) -> InvoiceDay \{(.*?)\n    \}\n", BUILDER, re.S)
+day_builder = re.search(r"private static func day\(for shift: Shift, legacyMinimumPresentation: Bool\) -> InvoiceDay \{(.*?)\n    \}\n", BUILDER, re.S)
 day_builder_body = day_builder.group(1) if day_builder else ""
 delete_body = re.search(r"private func delete\(_ invoice: Invoice\) \{(.*?)\n    \}\n", LIST, re.S)
 
@@ -151,7 +151,10 @@ checks.update({
     "Deleting asks first": "confirmationDialog(" in DETAIL and "role: .destructive" in DETAIL,
     "A changed shift is flagged on its invoice": (
         "InvoiceBuilder.changedDays(in: snapshot, shifts: shifts)" in DETAIL
-        and "InvoiceMath.fingerprint(of: InvoiceBuilder.day(for: shift)) != InvoiceMath.fingerprint(of: day)" in BUILDER
+        and "let current = InvoiceMath.fingerprint(of: InvoiceBuilder.day(for: shift))" in BUILDER
+        and "let saved = InvoiceMath.fingerprint(of: day)" in BUILDER
+        and "if current == saved { return false }" in BUILDER
+        and "legacyMinimumPresentation: true" in BUILDER
     ),
     "Addresses are typed as three lines and printed one line each": (
         "AddressFields(address: $senderAddress)" in EDITOR

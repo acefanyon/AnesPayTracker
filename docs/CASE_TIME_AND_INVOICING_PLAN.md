@@ -99,3 +99,12 @@ Goal set by Jason on 2026-11-16: the overhaul is built to Apple's current Human 
 - Design the new screens from current guidelines, not from the existing screens.
 - Test with the largest text size, Dark Mode and VoiceOver as part of the QA pass for the overhaul.
 - The overhaul is also the natural point to prepare the public App Store release, which is reviewed against the same guidelines.
+
+
+## 2026-12-23 — conditional guarantees and additional invoice fees
+
+Confirmed: actual case time triggers the conditional guarantee strictly above the threshold (e.g. >8 hours and <10 hours rounds to 10), automatically per employer with a per-shift override. The existing minimum remains separate. Both rules are frozen on the shift. At $400/h: 3h45m with a 5-hour floor earns $2,000; 8h earns $3,200; 8h1m earns $4,000; 10h1m earns $4,006.67. All cases remain visible; the actual case charge and the difference to guaranteed base pay are separate invoice rows. Existing invoice JSON and existing shift pay remain unchanged.
+
+Additional fees are named positive dollar amounts, associated with one included shift or the entire invoice. They are stored only in the frozen invoice, as charges distinct from shift earnings. A dated fee is reported on that shift's date and site; an entire-invoice fee is reported at the end of the service period and excluded by a site-specific filter. They count in Report → Earnings and its PDF, not in scheduled bonus payouts or the estimated paycheck (no fee payout schedule was specified). Invoices can be created with fees alone. Deleting an invoice removes its invoice-entered fees from reports, but never changes shifts. Reenter those fees when recreating the invoice. Do not add a fee again if it was already recorded as a shift bonus. Never enter patient information.
+
+Verification: Foundation-only Swift pay math covers boundary cases, cent rounding, fee totals, legacy snapshot compatibility, date/site attribution and fingerprint safety. Static verifier: `scripts/verify_conditional_guarantees_and_fees.py`. QA section C15 covers actual UI/PDF review before release.

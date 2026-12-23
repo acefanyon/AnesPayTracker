@@ -40,6 +40,8 @@ enum CaseTracker {
                 hoursWorked: 0,
                 cases: [],
                 guaranteedMinimumHours: site.employer?.dailyMinimumHours,
+                caseRoundUpAfterHours: site.employer?.caseRoundUpAfterHours,
+                caseRoundUpToHours: site.employer?.caseRoundUpToHours,
                 baseAmount: site.baseAmount
             )
             context.insert(shift)

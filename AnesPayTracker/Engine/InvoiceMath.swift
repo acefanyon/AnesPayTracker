@@ -29,8 +29,11 @@ struct InvoiceDay: Codable, Equatable, Identifiable {
     var siteName: String
     var caseLines: [InvoiceCaseLine]
     var charges: [InvoiceCharge]
+    /// Invoice-only charges, separate from the saved shift and its fingerprint.
+    var additionalFees: [InvoiceCharge]? = nil
+    var siteID: UUID? = nil
 
-    var totalCents: Int { charges.reduce(0) { $0 + $1.amountCents } }
+    var totalCents: Int { (charges + (additionalFees ?? [])).reduce(0) { $0 + $1.amountCents } }
 }
 
 /// Everything printed on an invoice, copied when the invoice is created so
@@ -43,8 +46,12 @@ struct InvoiceSnapshot: Codable, Equatable {
     var billToName: String
     var billToAddress: String
     var days: [InvoiceDay]
+    /// Optional for backward decoding of already-issued invoices.
+    var additionalFees: [InvoiceCharge]? = nil
 
-    var totalCents: Int { days.reduce(0) { $0 + $1.totalCents } }
+    var totalCents: Int {
+        days.reduce(0) { $0 + $1.totalCents } + (additionalFees ?? []).reduce(0) { $0 + $1.amountCents }
+    }
 
     /// The sites worked, each once, in the order they first appear.
     var siteNames: [String] {
@@ -53,6 +60,33 @@ struct InvoiceSnapshot: Codable, Equatable {
             names.append(day.siteName)
         }
         return names
+    }
+}
+
+/// Additional fees are counted independently of shift earnings. Undated
+/// fees are attributed to the end of the invoice's service period.
+struct InvoiceFeeEarning: Identifiable {
+    let id: String
+    let invoiceNumber: String
+    let employerID: UUID?
+    let siteID: UUID?
+    let date: Date
+    let charge: InvoiceCharge
+    var amount: Decimal { InvoiceMath.dollars(cents: charge.amountCents) }
+}
+
+extension InvoiceSnapshot {
+    func feeEarnings(invoiceNumber: String, employerID: UUID?, periodEnd: Date) -> [InvoiceFeeEarning] {
+        var rows: [InvoiceFeeEarning] = []
+        for day in days {
+            for (index, charge) in (day.additionalFees ?? []).enumerated() {
+                rows.append(InvoiceFeeEarning(id: "\(invoiceNumber)-\(day.id)-\(index)", invoiceNumber: invoiceNumber, employerID: employerID, siteID: day.siteID, date: day.date, charge: charge))
+            }
+        }
+        for (index, charge) in (additionalFees ?? []).enumerated() {
+            rows.append(InvoiceFeeEarning(id: "\(invoiceNumber)-fee-\(index)", invoiceNumber: invoiceNumber, employerID: employerID, siteID: nil, date: periodEnd, charge: charge))
+        }
+        return rows
     }
 }
 
@@ -100,6 +134,20 @@ enum InvoiceMath {
         var rounded = Decimal()
         NSDecimalRound(&rounded, &scaled, 0, .plain)
         return NSDecimalNumber(decimal: rounded).intValue
+    }
+
+    /// Parse a fee entry as whole cents without accepting partial or invalid
+    /// input. No rounding is needed for an amount entered with at most 2 decimals.
+    static func feeAmountCents(_ input: String, locale: Locale = .current) -> Int? {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let separator = locale.decimalSeparator ?? "."
+        let parts = trimmed.components(separatedBy: separator)
+        guard parts.count <= 2, !parts[0].isEmpty,
+              parts.allSatisfy({ $0.allSatisfy { $0.isASCII && $0.isNumber } }),
+              parts.count == 1 || parts[1].count <= 2,
+              let amount = Decimal(string: trimmed, locale: locale),
+              amount > 0, amount <= 100_000_000 else { return nil }
+        return cents(amount)
     }
 
     static func dollars(cents: Int) -> Decimal {

@@ -72,6 +72,19 @@ check(CaseTimeCalculator.pay(rate: 400, paidMinutes: CaseTimeCalculator.paidMinu
 check(CaseTimeCalculator.pay(rate: 400, paidMinutes: CaseTimeCalculator.paidMinutes(caseMinutes: 150, minimumHours: 5)), money("2000"), "half-day minimum: 5 h at $400/hr = $2,000.00")
 check(CaseTimeCalculator.pay(rate: 400, paidMinutes: CaseTimeCalculator.paidMinutes(caseMinutes: 150, minimumHours: nil)), money("1000"), "minimum switched off for the day: 2 h 30 m = $1,000.00")
 
+// MARK: Conditional case-time guarantee
+
+for (worked, expected) in [(225, 300), (300, 300), (301, 301), (480, 480), (481, 600), (599, 600), (600, 600), (601, 601)] {
+    check(CaseTimeCalculator.paidMinutes(caseMinutes: worked, minimumHours: 5, roundUpAfterHours: 8, roundUpToHours: 10), expected, "conditional guarantee at \(worked) minutes")
+}
+check(CaseTimeCalculator.paidMinutes(caseMinutes: 481, minimumHours: 5), 481, "conditional guarantee switched off or old shift")
+check(CaseTimeCalculator.paidMinutes(caseMinutes: 475, minimumHours: 9, roundUpAfterHours: 8, roundUpToHours: 10), 540, "minimum doesn't trigger the conditional guarantee")
+check(CaseTimeCalculator.paidMinutes(caseMinutes: 481, minimumHours: 11, roundUpAfterHours: 8, roundUpToHours: 10), 660, "guarantee never reduces an existing minimum")
+check(CaseTimeCalculator.paidMinutes(caseMinutes: 481, minimumHours: 5, roundUpAfterHours: 10, roundUpToHours: 8), 481, "invalid conditional rule ignored")
+check(CaseTimeCalculator.pay(rate: 400, paidMinutes: CaseTimeCalculator.paidMinutes(caseMinutes: 481, minimumHours: 5, roundUpAfterHours: 8, roundUpToHours: 10)), money("4000"), "8h 1m earns $4000")
+check(CaseTimeCalculator.guaranteeLabel(caseMinutes: 481, paidMinutes: 600, minimumHours: 5, roundUpAfterHours: 8, roundUpToHours: 10), "Case time > 8 h and < 10 h; paid for 10 h", "conditional explanation")
+check(CaseTimeCalculator.guaranteeLabel(caseMinutes: 225, paidMinutes: 300, minimumHours: 5, roundUpAfterHours: 8, roundUpToHours: 10), "Case time below 5 h; minimum applies", "minimum explanation")
+
 // MARK: Validation
 
 check(CaseTimeCalculator.blockingProblem(in: day) == nil, true, "a clean day has no problems")
@@ -185,6 +198,37 @@ check(InvoiceMath.fingerprint(of: editedDay) == InvoiceMath.fingerprint(of: invo
 var repricedDay = invoiceDay
 repricedDay.charges[0].amountCents = 300000
 check(InvoiceMath.fingerprint(of: repricedDay) == InvoiceMath.fingerprint(of: invoiceDay), false, "changing an amount changes the fingerprint")
+
+let us = Locale(identifier: "en_US")
+check(InvoiceMath.feeAmountCents("250.01", locale: us), 25001, "fee amount parses exactly")
+check(InvoiceMath.feeAmountCents("12.345", locale: us), nil, "fractional cents rejected")
+check(InvoiceMath.feeAmountCents("12abc", locale: us), nil, "partial numeric input rejected")
+check(InvoiceMath.feeAmountCents("0", locale: us), nil, "zero fees rejected")
+check(InvoiceMath.feeAmountCents("-10", locale: us), nil, "negative fees rejected")
+check(InvoiceMath.feeAmountCents("150,75", locale: Locale(identifier: "de_DE")), 15075, "localized decimal separator")
+// Old invoice JSON did not store fees or a site ID. Those keys remain optional.
+let oldJSON = try! JSONEncoder().encode(snapshot)
+let oldObject = try! JSONSerialization.jsonObject(with: oldJSON) as! [String: Any]
+check(oldObject["additionalFees"] == nil, true, "old fee field absent")
+check(decoded.additionalFees == nil, true, "legacy snapshot decodes without fees")
+var withFees = snapshot
+let datedFee = InvoiceCharge(label: "Recovery fee", detail: "", amountCents: 25000)
+let undatedFee = InvoiceCharge(label: "Administrative fee", detail: "", amountCents: 15000)
+let siteID = UUID()
+withFees.days[0].siteID = siteID
+withFees.days[0].additionalFees = [datedFee]
+withFees.additionalFees = [undatedFee]
+check(withFees.totalCents, snapshot.totalCents + 40000, "additional fees included once")
+check(withFees.days[0].totalCents, snapshot.days[0].totalCents + 25000, "dated fee included in day total")
+check(InvoiceMath.fingerprint(of: withFees.days[0]), InvoiceMath.fingerprint(of: snapshot.days[0]), "invoice fees do not change the shift fingerprint")
+let frozenFees = try! JSONDecoder().decode(InvoiceSnapshot.self, from: try! JSONEncoder().encode(withFees))
+check(frozenFees, withFees, "fees round trip with the frozen invoice")
+let feeRows = frozenFees.feeEarnings(invoiceNumber: "EX-111126", employerID: UUID(), periodEnd: at(2026, 11, 30))
+check(feeRows.count, 2, "only additional invoice fees become earnings rows")
+check(feeRows.reduce(Decimal(0)) { $0 + $1.amount }, money("400"), "fee earnings not double counted")
+check(feeRows[0].siteID, siteID, "day fee keeps site")
+check(feeRows[1].siteID, nil, "invoice fee has no site")
+check(feeRows[1].date, at(2026, 11, 30), "undated fee attributed to end of service period")
 
 // MARK: Invoice schedules and reminders
 

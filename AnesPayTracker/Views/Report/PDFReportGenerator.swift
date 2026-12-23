@@ -8,6 +8,7 @@ struct PDFReportGenerator {
     
     func generate(
         shifts: [Shift],
+        fees: [InvoiceFeeEarning] = [],
         startDate: Date,
         endDate: Date,
         employerFilter: String?,
@@ -86,6 +87,7 @@ struct PDFReportGenerator {
                         addEarned(bonus.name, bonus.totalAmount)
                     }
                 }
+                for fee in fees { addEarned("Invoice fee: " + fee.charge.label, fee.amount) }
                 let earnedRows = earnedBreakdown.map { ($0.key, $0.value) }
                     .sorted { lhs, rhs in
                         if lhs.0 == "Base Pay" { return true }
@@ -103,6 +105,7 @@ struct PDFReportGenerator {
                         .draw(at: CGPoint(x: margin, y: yOffset))
                     yOffset += 20
                     for (label, amount) in earnedRows {
+                        if yOffset + 30 > pageHeight - margin { context.beginPage(); yOffset = margin }
                         NSAttributedString(string: label, attributes: subtitleAttrs)
                             .draw(in: CGRect(x: margin, y: yOffset, width: contentWidth - 120, height: 18))
                         NSAttributedString(string: amount.formatted(.currency(code: "USD")), attributes: subtitleAttrs)
@@ -119,6 +122,7 @@ struct PDFReportGenerator {
                     yOffset += 12
                 }
                 
+                if yOffset + 50 > pageHeight - margin { context.beginPage(); yOffset = margin }
                 // MARK: Table Header
                 let cols: [(String, CGFloat, NSTextAlignment)] = [
                     ("Date", 72, .left),
@@ -201,6 +205,7 @@ struct PDFReportGenerator {
                     grandTotal += shift.totalPay
                 }
                 
+                if yOffset + 60 > pageHeight - margin { context.beginPage(); yOffset = margin }
                 // MARK: Totals Row
                 yOffset += 8
                 UIColor.separator.setStroke()
@@ -221,7 +226,7 @@ struct PDFReportGenerator {
                 ]
                 
                 let totalsRow: [(String, CGFloat, NSTextAlignment, [NSAttributedString.Key: Any])] = [
-                    ("TOTALS", 72, .left, totAttrs),
+                    (fees.isEmpty ? "TOTALS" : "SHIFT TOTAL", 72, .left, totAttrs),
                     ("", 120, .left, totAttrs),
                     ("", 60, .right, totAttrs),
                     (totalBase.formatted(.currency(code: "USD")), 72, .right, totAttrs),
@@ -238,7 +243,25 @@ struct PDFReportGenerator {
                     xOffset += width
                 }
                 yOffset += 40
-                
+                if !fees.isEmpty {
+                    if yOffset + 45 > pageHeight - margin { context.beginPage(); yOffset = margin }
+                    NSAttributedString(string: "ADDITIONAL INVOICE FEES", attributes: totAttrs).draw(at: CGPoint(x: margin, y: yOffset))
+                    yOffset += 22
+                    for fee in fees {
+                        let description = "\(formatShortDate(fee.date)) · \(fee.invoiceNumber) · \(fee.charge.label)"
+                        let width = contentWidth - 90
+                        let height = max(22, ceil((description as NSString).boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: rowAttrs, context: nil).height) + 6)
+                        if yOffset + height > pageHeight - margin { context.beginPage(); yOffset = margin }
+                        NSAttributedString(string: description, attributes: rowAttrs).draw(with: CGRect(x: margin, y: yOffset, width: width, height: height), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+                        NSAttributedString(string: fee.amount.formatted(.currency(code: "USD")), attributes: rowAttrs).draw(in: applyAlignment(CGRect(x: margin + width, y: yOffset, width: 90, height: height), alignment: .right))
+                        yOffset += height
+                    }
+                    if yOffset + 28 > pageHeight - margin { context.beginPage(); yOffset = margin }
+                    let fullTotal = grandTotal + fees.reduce(Decimal(0)) { $0 + $1.amount }
+                    NSAttributedString(string: "TOTAL EARNINGS", attributes: totAttrs).draw(at: CGPoint(x: margin, y: yOffset))
+                    NSAttributedString(string: fullTotal.formatted(.currency(code: "USD")), attributes: totAccentAttrs).draw(in: applyAlignment(CGRect(x: pageWidth - margin - 125, y: yOffset, width: 125, height: 24), alignment: .right))
+                }
+
                 // MARK: Footer
                 let footerAttrs: [NSAttributedString.Key: Any] = [
                     .font: UIFont.systemFont(ofSize: 10),

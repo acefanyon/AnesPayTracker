@@ -6,6 +6,7 @@ import QuickLook
 
 struct ReportView: View {
     @Query private var employers: [Employer]
+    @Query private var invoices: [Invoice]
     @Query(sort: \Shift.date) private var allShifts: [Shift]
     @Query(sort: \Site.name) private var allSites: [Site]
 
@@ -127,10 +128,24 @@ struct ReportView: View {
             }
     }
 
+    private var feeEarnings: [InvoiceFeeEarning] {
+        let (start, end) = currentDateBounds
+        return invoices.flatMap { invoice in
+            invoice.snapshot?.feeEarnings(invoiceNumber: invoice.number, employerID: invoice.employerID, periodEnd: invoice.periodEnd) ?? []
+        }.filter { fee in
+            guard fee.date >= start && fee.date <= end else { return false }
+            if let employer = selectedEmployer, fee.employerID != employer.id { return false }
+            if let site = selectedSite, fee.siteID != site.id { return false }
+            return true
+        }.sorted { $0.date < $1.date }
+    }
+
+    private var totalFees: Decimal { feeEarnings.reduce(0) { $0 + $1.amount } }
+
     var totalBase: Decimal { filteredShifts.reduce(0) { $0 + $1.basePay } }
     var totalBonus: Decimal { filteredShifts.reduce(0) { $0 + $1.bonusPay } }
     var totalStreak: Decimal { filteredShifts.reduce(0) { $0 + ($1.streakBonusAmount ?? 0) } }
-    var grandTotal: Decimal { filteredShifts.reduce(0) { $0 + $1.totalPay } }
+    var grandTotal: Decimal { filteredShifts.reduce(0) { $0 + $1.totalPay } + totalFees }
     var totalBonusPayout: Decimal { bonusPayoutRows.reduce(0) { $0 + $1.amount } }
     var totalPaycheckEstimate: Decimal { paycheckRows.reduce(0) { $0 + $1.amount } }
 
@@ -178,10 +193,10 @@ struct ReportView: View {
     }
 
     @ViewBuilder private var earningsReportBody: some View {
-        if !filteredShifts.isEmpty {
+        if !filteredShifts.isEmpty || !feeEarnings.isEmpty {
             ReportRangeContextCard(
                 title: dateRange.rawValue,
-                subtitle: "Shift service dates included in this earnings report",
+                subtitle: "Shift and fee service dates. Fees for an entire invoice are included at the end of its service period and have no site.",
                 startDate: currentDateBounds.0,
                 endDate: currentDateBounds.1
             )
@@ -190,10 +205,30 @@ struct ReportView: View {
                 totalBase: totalBase,
                 totalBonus: totalBonus,
                 totalStreak: totalStreak,
+                totalFees: totalFees,
                 grandTotal: grandTotal
             )
-            EarningsBreakdownCard(shifts: filteredShifts)
-            ReportTableCard(shifts: filteredShifts, expandedNote: $expandedNote)
+            EarningsBreakdownCard(shifts: filteredShifts, fees: feeEarnings)
+            if !filteredShifts.isEmpty {
+                Text("Shift earnings").font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                ReportTableCard(shifts: filteredShifts, expandedNote: $expandedNote)
+            }
+            if !feeEarnings.isEmpty {
+                InfoCard(title: "Invoice fees") {
+                    ForEach(feeEarnings) { fee in
+                        LabeledContent {
+                            Text(fee.amount.formatted(.currency(code: "USD")))
+                        } label: {
+                            VStack(alignment: .leading) {
+                                Text(fee.charge.label)
+                                Text("\(fee.invoiceNumber) · \(fee.date.formatted(date: .abbreviated, time: .omitted))")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
             exportButton
         } else {
             EmptyStateView(icon: "doc.text", title: "No shifts in range", message: "Try a different date range or filter.")
@@ -279,6 +314,7 @@ struct ReportView: View {
             let (start, end) = currentDateBounds
             generatedURL = generator.generate(
                 shifts: filteredShifts,
+                fees: feeEarnings,
                 startDate: start,
                 endDate: end,
                 employerFilter: selectedEmployer?.name,
@@ -561,6 +597,7 @@ struct ReportSummaryCard: View {
     let totalBase: Decimal
     let totalBonus: Decimal
     let totalStreak: Decimal
+    let totalFees: Decimal
     let grandTotal: Decimal
 
     var body: some View {
@@ -580,6 +617,7 @@ struct ReportSummaryCard: View {
                 if totalBonus > 0 { SummaryCol(label: "Bonuses", amount: totalBonus) }
                 if totalStreak > 0 { SummaryCol(label: "🎯 Streak", amount: totalStreak) }
             }
+            if totalFees > 0 { LabeledContent("Invoice fees", value: totalFees.formatted(.currency(code: "USD"))) }
         }
         .padding(16)
         .background(Color.accent.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
@@ -588,6 +626,7 @@ struct ReportSummaryCard: View {
 
 struct EarningsBreakdownCard: View {
     let shifts: [Shift]
+    let fees: [InvoiceFeeEarning]
 
     private var breakdown: [(String, Decimal)] {
         var totals: [String: Decimal] = [:]
@@ -609,6 +648,7 @@ struct EarningsBreakdownCard: View {
             }
         }
 
+        for fee in fees { add("Invoice fee: " + fee.charge.label, fee.amount) }
         return totals.map { ($0.key, $0.value) }
             .sorted { lhs, rhs in
                 if lhs.0 == "Base Pay" { return true }

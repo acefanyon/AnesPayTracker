@@ -237,7 +237,7 @@ struct PayBreakdownCard: View {
         let count = shift.cases?.count ?? 0
         var text = "\(count) case\(count == 1 ? "" : "s"), paid by the minute"
         if shift.minimumAdjustmentMinutes > 0 {
-            text += "; daily minimum applied (worked \(CaseTimeCalculator.durationLabel(minutes: shift.caseMinutes)))"
+            text += "; \(shift.guaranteeLabel) (worked \(CaseTimeCalculator.durationLabel(minutes: shift.caseMinutes)))"
         }
         if shift.runningCase != nil {
             text += "; one case still running"

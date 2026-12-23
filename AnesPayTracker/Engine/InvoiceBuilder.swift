@@ -10,6 +10,10 @@ enum InvoiceBuilder {
     /// left out because they are paid on their own schedule, not with the
     /// day's work. Cases appear with generic labels and times only.
     static func day(for shift: Shift) -> InvoiceDay {
+        day(for: shift, legacyMinimumPresentation: false)
+    }
+
+    private static func day(for shift: Shift, legacyMinimumPresentation: Bool) -> InvoiceDay {
         var caseLines: [InvoiceCaseLine] = []
         if shift.isCaseTracked {
             for (index, shiftCase) in shift.sortedCases.enumerated() where !shiftCase.isRunning {
@@ -37,12 +41,21 @@ enum InvoiceBuilder {
             add("Anesthesia services", "\(fractionLabel) at \(rate)/day", shift.basePay)
         case .perHour:
             if shift.isCaseTracked {
-                var detail = "\(CaseTimeCalculator.durationLabel(minutes: shift.paidCaseMinutes)) at \(rate)/hr"
-                if shift.minimumAdjustmentMinutes > 0 {
+                if shift.minimumAdjustmentMinutes > 0 && !legacyMinimumPresentation {
+                    let actual = CaseTimeCalculator.pay(rate: shift.baseAmount, paidMinutes: shift.caseMinutes)
                     let worked = CaseTimeCalculator.durationLabel(minutes: shift.caseMinutes)
-                    detail += " (daily minimum; \(worked) worked)"
+                    // The difference between rounded totals, not an independently
+                    // rounded time charge, so the invoice matches shift pay to the cent.
+                    charges.append(InvoiceCharge(label: "Anesthesia time", detail: "\(worked) at \(rate)/hr", amountCents: InvoiceMath.cents(actual)))
+                    add("Guarantee adjustment", shift.guaranteeLabel + "; base pay " + money(shift.basePay), shift.basePay - actual)
+                } else {
+                    var detail = "\(CaseTimeCalculator.durationLabel(minutes: shift.paidCaseMinutes)) at \(rate)/hr"
+                    if shift.minimumAdjustmentMinutes > 0 {
+                        let worked = CaseTimeCalculator.durationLabel(minutes: shift.caseMinutes)
+                        detail += " (daily minimum; \(worked) worked)"
+                    }
+                    add("Anesthesia time", detail, shift.basePay)
                 }
-                add("Anesthesia time", detail, shift.basePay)
             } else {
                 add("Anesthesia services", "\((shift.hoursWorked ?? 0).formatted()) hrs at \(rate)/hr", shift.basePay)
             }
@@ -66,7 +79,7 @@ enum InvoiceBuilder {
             add(bonus.name, detail, bonus.totalAmount)
         }
 
-        return InvoiceDay(id: shift.id, date: shift.date, siteName: shift.site?.name ?? "", caseLines: caseLines, charges: charges)
+        return InvoiceDay(id: shift.id, date: shift.date, siteName: shift.site?.name ?? "", caseLines: caseLines, charges: charges, siteID: shift.site?.id)
     }
 
     /// The employer's shifts at all of its sites, dated from `start` through
@@ -124,7 +137,15 @@ enum InvoiceBuilder {
         for shift in shifts { shiftsByID[shift.id] = shift }
         return snapshot.days.filter { day in
             guard let shift = shiftsByID[day.id] else { return true }
-            return InvoiceMath.fingerprint(of: InvoiceBuilder.day(for: shift)) != InvoiceMath.fingerprint(of: day)
+            let current = InvoiceMath.fingerprint(of: InvoiceBuilder.day(for: shift))
+            let saved = InvoiceMath.fingerprint(of: day)
+            if current == saved { return false }
+            // Invoices issued before itemized guarantees used one combined row.
+            // Compare that old format too so a formatting upgrade is not an edit.
+            if shift.caseRoundUpAfterHours == nil && shift.caseRoundUpToHours == nil {
+                return InvoiceMath.fingerprint(of: InvoiceBuilder.day(for: shift, legacyMinimumPresentation: true)) != saved
+            }
+            return true
         }
     }
 

@@ -9,13 +9,15 @@ struct CasesEntry: View {
     @Binding var cases: [ShiftCase]
     let serviceDate: Date
     let minimumHours: Double?
+    let roundUpAfterHours: Int?
+    let roundUpToHours: Int?
 
     private let calendar = Calendar.current
 
     private var ordered: [ShiftCase] { CaseTimeCalculator.sorted(cases) }
     private var caseMinutes: Int { CaseTimeCalculator.totalMinutes(cases) }
     private var paidMinutes: Int {
-        CaseTimeCalculator.paidMinutes(caseMinutes: caseMinutes, minimumHours: minimumHours)
+        CaseTimeCalculator.paidMinutes(caseMinutes: caseMinutes, minimumHours: minimumHours, roundUpAfterHours: roundUpAfterHours, roundUpToHours: roundUpToHours)
     }
     private var hasRunningCase: Bool { cases.contains(where: \.isRunning) }
     private var isToday: Bool { calendar.isDateInToday(serviceDate) }
@@ -69,7 +71,7 @@ struct CasesEntry: View {
             }
 
             if paidMinutes > caseMinutes {
-                Text("Daily minimum applies: paid for \(CaseTimeCalculator.durationLabel(minutes: paidMinutes)) instead of \(CaseTimeCalculator.durationLabel(minutes: caseMinutes)) worked.")
+                Text("\(CaseTimeCalculator.guaranteeLabel(caseMinutes: caseMinutes, paidMinutes: paidMinutes, minimumHours: minimumHours, roundUpAfterHours: roundUpAfterHours, roundUpToHours: roundUpToHours)). Actual case time: \(CaseTimeCalculator.durationLabel(minutes: caseMinutes)).")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

@@ -49,6 +49,9 @@ struct EmployerSetupWizard: View {
     @State private var paysCaseTimeOnly: Bool
     @State private var usesDailyMinimum: Bool
     @State private var dailyMinimumHours: Double
+    @State private var usesCaseRoundUp: Bool
+    @State private var caseRoundUpAfterHours: Int
+    @State private var caseRoundUpToHours: Int
     @State private var contactPersons: [DraftContact]
     @State private var sites: [DraftSite]
     @State private var streakRules: [DraftStreakRule]
@@ -75,6 +78,9 @@ struct EmployerSetupWizard: View {
         _paysCaseTimeOnly = State(initialValue: sourceEmployer?.paysCaseTimeOnly ?? false)
         _usesDailyMinimum = State(initialValue: sourceEmployer?.dailyMinimumHours != nil)
         _dailyMinimumHours = State(initialValue: sourceEmployer?.dailyMinimumHours ?? 4)
+        _usesCaseRoundUp = State(initialValue: sourceEmployer?.caseRoundUpAfterHours != nil && sourceEmployer?.caseRoundUpToHours != nil)
+        _caseRoundUpAfterHours = State(initialValue: sourceEmployer?.caseRoundUpAfterHours ?? 8)
+        _caseRoundUpToHours = State(initialValue: sourceEmployer?.caseRoundUpToHours ?? 10)
         _contactPersons = State(initialValue: sourceEmployer?.contactPersons.map { DraftContact(contact: $0) } ?? [])
 
         let seededSites = sourceEmployer?.sites.sorted { $0.createdAt < $1.createdAt }.map { DraftSite(site: $0) } ?? [DraftSite()]
@@ -164,6 +170,9 @@ struct EmployerSetupWizard: View {
                                     paysCaseTimeOnly: $paysCaseTimeOnly,
                                     usesDailyMinimum: $usesDailyMinimum,
                                     dailyMinimumHours: $dailyMinimumHours,
+                                    usesCaseRoundUp: $usesCaseRoundUp,
+                                    caseRoundUpAfterHours: $caseRoundUpAfterHours,
+                                    caseRoundUpToHours: $caseRoundUpToHours,
                                     contactPersons: $contactPersons
                                 )
                                 .onChange(of: paysCaseTimeOnly) { _, isOn in
@@ -194,6 +203,8 @@ struct EmployerSetupWizard: View {
                                     defaultOnCallAmount: defaultOnCallAmount,
                                     paysCaseTimeOnly: paysCaseTimeOnly,
                                     dailyMinimumHours: paysCaseTimeOnly && usesDailyMinimum ? dailyMinimumHours : nil,
+                                    caseRoundUpAfterHours: paysCaseTimeOnly && usesCaseRoundUp ? caseRoundUpAfterHours : nil,
+                                    caseRoundUpToHours: paysCaseTimeOnly && usesCaseRoundUp ? caseRoundUpToHours : nil,
                                     sites: sites,
                                     streakRules: streakRules,
                                     customBonusTypes: customBonusTypes
@@ -298,6 +309,8 @@ struct EmployerSetupWizard: View {
         employer.defaultOnCallAmount = defaultOnCallAmount
         employer.paysCaseTimeOnly = paysCaseTimeOnly
         employer.dailyMinimumHours = paysCaseTimeOnly && usesDailyMinimum ? dailyMinimumHours : nil
+        employer.caseRoundUpAfterHours = paysCaseTimeOnly && usesCaseRoundUp ? caseRoundUpAfterHours : nil
+        employer.caseRoundUpToHours = paysCaseTimeOnly && usesCaseRoundUp ? caseRoundUpToHours : nil
 
         // Contacts are setup metadata, not pay history. If a user removes a
         // contact in the full editor, persist that removal instead of silently
@@ -613,6 +626,9 @@ struct EmployerInfoStep: View {
     @Binding var paysCaseTimeOnly: Bool
     @Binding var usesDailyMinimum: Bool
     @Binding var dailyMinimumHours: Double
+    @Binding var usesCaseRoundUp: Bool
+    @Binding var caseRoundUpAfterHours: Int
+    @Binding var caseRoundUpToHours: Int
     @Binding var contactPersons: [DraftContact]
 
     @State private var showAddContact = false
@@ -690,6 +706,14 @@ struct EmployerInfoStep: View {
                                 step: 0.5
                             )
                             Text("On a light day, the shift is paid for this many hours even if the cases add up to less.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        Toggle("Conditional case-time guarantee", isOn: $usesCaseRoundUp)
+                        if usesCaseRoundUp {
+                            Stepper("When case time exceeds \(caseRoundUpAfterHours) h", value: $caseRoundUpAfterHours, in: 1...(caseRoundUpToHours - 1))
+                            Stepper("Pay at least \(caseRoundUpToHours) h", value: $caseRoundUpToHours, in: (caseRoundUpAfterHours + 1)...24)
+                            Text("Only actual case time above the threshold and below the target rounds up. The rule applies to new shifts and can be switched off for a shift.")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
@@ -1192,6 +1216,8 @@ struct WizardReviewStep: View {
     let defaultOnCallAmount: Decimal
     let paysCaseTimeOnly: Bool
     let dailyMinimumHours: Double?
+    let caseRoundUpAfterHours: Int?
+    let caseRoundUpToHours: Int?
     let sites: [DraftSite]
     let streakRules: [DraftStreakRule]
     let customBonusTypes: [DraftCustomBonusType]
@@ -1225,6 +1251,9 @@ struct WizardReviewStep: View {
                     label: "Hourly Pay",
                     value: dailyMinimumHours.map { "Case time only, \($0.formatted()) h daily minimum" } ?? "Case time only"
                 )
+                if let after = caseRoundUpAfterHours, let target = caseRoundUpToHours {
+                    ReviewRow(label: "Conditional guarantee", value: "Over \(after) h → at least \(target) h")
+                }
             }
 
             Divider()

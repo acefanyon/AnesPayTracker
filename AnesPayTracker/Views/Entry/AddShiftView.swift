@@ -65,6 +65,7 @@ struct AddShiftView: View {
     @State private var clockOutAt: Date = Calendar.current.date(bySettingHour: 15, minute: 0, second: 0, of: Date()) ?? Date()
     @State private var cases: [ShiftCase] = []
     @State private var appliesMinimum: Bool = true
+    @State private var appliesRoundUp: Bool = true
     @State private var isOnCall: Bool = false
     @State private var onCallAmount: Decimal = 0
     @State private var customBonuses: [DraftAppliedCustomBonus] = []
@@ -153,10 +154,25 @@ struct AddShiftView: View {
         appliesMinimum ? availableMinimumHours : nil
     }
 
+    private var availableRoundUp: (after: Int, target: Int)? {
+        guard usesCases, let site = selectedSite else { return nil }
+        if let existing = editingShift, existing.site?.id == site.id,
+           let after = existing.caseRoundUpAfterHours, let target = existing.caseRoundUpToHours {
+            return (after, target)
+        }
+        guard let after = site.employer?.caseRoundUpAfterHours,
+              let target = site.employer?.caseRoundUpToHours else { return nil }
+        return (after, target)
+    }
+
+    private var effectiveRoundUp: (after: Int, target: Int)? {
+        appliesRoundUp ? availableRoundUp : nil
+    }
+
     private var caseMinutes: Int { CaseTimeCalculator.totalMinutes(cases) }
 
     private var paidCaseMinutes: Int {
-        CaseTimeCalculator.paidMinutes(caseMinutes: caseMinutes, minimumHours: effectiveMinimumHours)
+        CaseTimeCalculator.paidMinutes(caseMinutes: caseMinutes, minimumHours: effectiveMinimumHours, roundUpAfterHours: effectiveRoundUp?.after, roundUpToHours: effectiveRoundUp?.target)
     }
 
     private var caseProblem: String? {
@@ -250,7 +266,9 @@ struct AddShiftView: View {
                                 CasesEntry(
                                     cases: $cases,
                                     serviceDate: date,
-                                    minimumHours: effectiveMinimumHours
+                                    minimumHours: effectiveMinimumHours,
+                                    roundUpAfterHours: effectiveRoundUp?.after,
+                                    roundUpToHours: effectiveRoundUp?.target
                                 )
                                 if let minimum = availableMinimumHours {
                                     Toggle(isOn: $appliesMinimum) {
@@ -258,6 +276,17 @@ struct AddShiftView: View {
                                             Text("Daily minimum applies (\(CaseTimeCalculator.durationLabel(minutes: CaseTimeCalculator.minimumMinutes(minimum))))")
                                                 .font(.subheadline)
                                             Text("Switch off for a day the minimum doesn't cover.")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    .frame(minHeight: 44)
+                                }
+                                if let rule = availableRoundUp {
+                                    Toggle(isOn: $appliesRoundUp) {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("Conditional guarantee applies")
+                                            Text("Over \(rule.after) h of case time: pay at least \(rule.target) h.")
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                         }
@@ -363,7 +392,13 @@ struct AddShiftView: View {
             syncCustomBonusesForSelectedSite()
             syncOnCallForSelectedSite()
             syncHoursFromCasesIfNeeded()
-            if editingShift == nil { appliesMinimum = true }
+            if let existing = editingShift, existing.site?.id == selectedSite?.id {
+                appliesMinimum = existing.guaranteedMinimumHours != nil
+                appliesRoundUp = existing.caseRoundUpAfterHours != nil && existing.caseRoundUpToHours != nil
+            } else {
+                appliesMinimum = true
+                appliesRoundUp = true
+            }
         }
         .onChange(of: cases) { _, _ in syncHoursFromCasesIfNeeded() }
         .onChange(of: hoursWorked) { oldValue, newValue in
@@ -420,12 +455,16 @@ struct AddShiftView: View {
             let orderedCases = CaseTimeCalculator.sorted(cases)
             shift.cases = orderedCases
             shift.guaranteedMinimumHours = minimumHours
+            shift.caseRoundUpAfterHours = effectiveRoundUp?.after
+            shift.caseRoundUpToHours = effectiveRoundUp?.target
             shift.hoursWorked = Double(CaseTimeCalculator.totalMinutes(orderedCases)) / 60
             shift.clockInAt = nil
             shift.clockOutAt = nil
         } else {
             shift.cases = nil
             shift.guaranteedMinimumHours = nil
+            shift.caseRoundUpAfterHours = nil
+            shift.caseRoundUpToHours = nil
             shift.hoursWorked = site.payUnit == .perHour ? hoursWorked : nil
             shift.clockInAt = site.payUnit == .perHour && usesClockTimes ? clockInAt : nil
             shift.clockOutAt = site.payUnit == .perHour && usesClockTimes ? clockOutAt : nil
@@ -555,6 +594,9 @@ struct AddShiftView: View {
                 let after = CaseTimeCalculator.durationLabel(minutes: CaseTimeCalculator.totalMinutes(orderedCases))
                 changes.append("cases changed: \(shift.cases?.count ?? 0) (\(before)) → \(orderedCases.count) (\(after))")
             }
+            if shift.caseRoundUpAfterHours != effectiveRoundUp?.after || shift.caseRoundUpToHours != effectiveRoundUp?.target {
+                changes.append("conditional guarantee changed")
+            }
             if shift.cases != nil, shift.guaranteedMinimumHours != effectiveMinimumHours {
                 changes.append(effectiveMinimumHours == nil ? "daily minimum switched off" : "daily minimum switched on")
             }
@@ -641,6 +683,7 @@ struct AddShiftView: View {
         cases = shift.cases ?? []
         // A case shift saved without a minimum stays without one.
         appliesMinimum = shift.cases == nil || shift.guaranteedMinimumHours != nil
+        appliesRoundUp = shift.cases == nil || (shift.caseRoundUpAfterHours != nil && shift.caseRoundUpToHours != nil)
         usesClockTimes = shift.clockInAt != nil && shift.clockOutAt != nil
         clockInAt = shift.clockInAt ?? Calendar.current.date(bySettingHour: 7, minute: 0, second: 0, of: shift.date) ?? shift.date
         clockOutAt = shift.clockOutAt ?? Calendar.current.date(byAdding: .minute, value: Int((shift.hoursWorked ?? 8.0) * 60), to: clockInAt) ?? shift.date

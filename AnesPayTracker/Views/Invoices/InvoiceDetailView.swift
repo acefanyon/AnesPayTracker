@@ -67,7 +67,7 @@ struct InvoiceDetailView: View {
             Button("Delete Invoice", role: .destructive) { onDelete() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Your shifts are not changed, and they can be put on a new invoice.")
+            Text("Your shifts are not changed and can be put on a new invoice. Fees entered directly on this invoice are removed from earnings reports; reenter them when recreating the invoice.")
         }
         .alert("The PDF could not be made", isPresented: $showPDFError) {
             Button("OK", role: .cancel) {}
@@ -158,8 +158,10 @@ struct InvoiceDetailView: View {
         InfoCard(title: "Details") {
             VStack(spacing: 0) {
                 MetaRow(label: "Invoice for", value: snapshot.billToName)
-                Divider()
-                MetaRow(label: snapshot.siteNames.count == 1 ? "Location" : "Locations", value: snapshot.siteNames.joined(separator: ", "))
+                if !snapshot.siteNames.isEmpty {
+                    Divider()
+                    MetaRow(label: snapshot.siteNames.count == 1 ? "Location" : "Locations", value: snapshot.siteNames.joined(separator: ", "))
+                }
                 Divider()
                 MetaRow(label: "Invoice date", value: InvoiceFormat.day(document.issuedOn))
                 if let dueOn = document.dueOn {
@@ -175,6 +177,14 @@ struct InvoiceDetailView: View {
             InvoiceDayCard(day: day)
         }
 
+        if let fees = snapshot.additionalFees, !fees.isEmpty {
+            InfoCard(title: "Additional Fees") {
+                ForEach(Array(fees.enumerated()), id: \.offset) { _, fee in
+                    LabeledContent(fee.label, value: InvoiceFormat.money(cents: fee.amountCents))
+                }
+            }
+        }
+
         if let notes = document.notes, !notes.isEmpty {
             InfoCard(title: "Notes") {
                 Text(notes)
@@ -187,7 +197,7 @@ struct InvoiceDetailView: View {
     private func changedMessage(_ changed: [InvoiceDay]) -> String {
         let dates = changed.map { $0.date.formatted(.dateTime.month(.abbreviated).day()) }.joined(separator: ", ")
         let subject = changed.count == 1 ? "The shift on \(dates) was" : "The shifts on \(dates) were"
-        return "\(subject) edited or deleted after this invoice was created. The invoice still shows what was billed. To bill the new amounts, delete this invoice and create it again."
+        return "\(subject) edited or deleted after this invoice was created. The invoice still shows what was billed. To bill the new amounts, delete this invoice and create it again, including any additional invoice fees."
     }
 }
 
@@ -218,7 +228,7 @@ private struct InvoiceDayCard: View {
 
                 if !day.caseLines.isEmpty { Divider() }
 
-                ForEach(Array(day.charges.enumerated()), id: \.offset) { _, charge in
+                ForEach(Array((day.charges + (day.additionalFees ?? [])).enumerated()), id: \.offset) { _, charge in
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(charge.label)

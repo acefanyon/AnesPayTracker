@@ -68,8 +68,26 @@ enum CaseTimeCalculator {
         return Int((minimumHours * 60).rounded())
     }
 
-    static func paidMinutes(caseMinutes: Int, minimumHours: Double?) -> Int {
-        max(caseMinutes, minimumMinutes(minimumHours))
+    static func paidMinutes(caseMinutes: Int, minimumHours: Double?, roundUpAfterHours: Int? = nil, roundUpToHours: Int? = nil) -> Int {
+        var paid = max(caseMinutes, minimumMinutes(minimumHours))
+        if let after = roundUpAfterHours, let target = roundUpToHours,
+           (0..<24).contains(after), target > after, target <= 24,
+           caseMinutes > after * 60, caseMinutes < target * 60 {
+            paid = max(paid, target * 60)
+        }
+        return paid
+    }
+
+    /// The threshold is exclusive and the target is based on actual case minutes,
+    /// never on minutes already added by a minimum guarantee.
+    static func guaranteeLabel(caseMinutes: Int, paidMinutes: Int, minimumHours: Double?, roundUpAfterHours: Int?, roundUpToHours: Int?) -> String {
+        guard paidMinutes > caseMinutes else { return "" }
+        if let after = roundUpAfterHours, let target = roundUpToHours,
+           caseMinutes > after * 60, caseMinutes < target * 60,
+           paidMinutes == target * 60, target * 60 > minimumMinutes(minimumHours) {
+            return "Case time > \(after) h and < \(target) h; paid for \(target) h"
+        }
+        return "Case time below \(durationLabel(minutes: paidMinutes)); minimum applies"
     }
 
     // MARK: Pay

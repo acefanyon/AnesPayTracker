@@ -205,7 +205,7 @@ Uses the **Case Group** employer and the 7 h 31 m shift with Recovery from C12 (
 - [ ] New Invoice again with the same invoice date: the number ends in **-2**; the invoiced day is greyed out with "Already on invoice …". Your details and the employer code are remembered. Cancel.
 - [ ] Edit the invoiced shift (change a case time). Open the invoice: an orange "Shifts changed since" note names the day; the amounts and PDF are unchanged.
 - [ ] Start a case from Home and leave it running. New Invoice including today: Create is disabled with "A case is still running…". Stop the case.
-- [ ] A day billed at the daily minimum (the 30-minute shift from C12) prints "Anesthesia time: 4 h at $400.00/hr (daily minimum; 30 m worked)" and **$1,600.00**.
+- [ ] A day billed at the daily minimum (the 30-minute shift from C12) lists actual 30 m at $400/hr ($200), followed by a $1,400 guarantee adjustment and **$1,600.00** day total.
 - [ ] Add a second per-hour site **Case Annex** to Case Group and log a shift there in the same dates. New Invoice lists shifts from both sites; the PDF shows each day with its own site name, and the invoice's Details show both under **Locations**.
 - [ ] Create an invoice for a per-day employer: each day shows "Anesthesia services: Full day at …/day" with no case lines; a streak bonus on a shift is not included in the total.
 - [ ] Delete an invoice (confirmation appears): it leaves the list, its shifts are untouched and can be selected on a new invoice.
@@ -231,6 +231,21 @@ Uses **Case Group** from C12 and C13. Notifications can be tested in the Simulat
 - [ ] Turn tracking on again and choose **Mark N as Paid Today**: every invoice shows Paid.
 - [ ] In the iPhone's Settings → Notifications → AnesPay, turn notifications off. Back in the app's Reminders & Payments: a note says notifications are off, with **Open Notification Settings**. Home still shows due invoices. Turn notifications back on.
 - [ ] Existing data: shifts, pay periods, reports and invoices from before look exactly as they did.
+
+
+**C15. Conditional guarantees and additional invoice fees (2026-12-23)**
+
+Use a made-up employer, $400/hour case-time site, 5-hour minimum and conditional guarantee above 8 hours to 10 hours.
+
+- [ ] Set up the employer, edit it, and confirm the threshold and target are preserved. A shift logged before enabling the rule remains unchanged.
+- [ ] New shifts with 3h45m, exactly 5h, exactly 8h, 8h1m, 9h15m, exactly 10h and 10h1m of actual case time earn $2,000, $2,000, $3,200, $4,000, $4,000, $4,000 and $4,006.67 respectively. Gaps between cases and running cases do not count.
+- [ ] Turn off just the conditional guarantee on the 8h1m shift; pay drops to $3,206.67. Save and reopen; the override persists. Change employer settings and verify previously saved shifts, including case-tracker shifts, retain their rules.
+- [ ] Create an invoice including 3h45m and 9h15m shifts. Preview and saved PDF show the original cases, actual case charges ($1,500/$3,700), separate adjustments ($500/$300), and day totals ($2,000/$4,000).
+- [ ] Add named $250 fee to the first shift, and named $150 fee to the entire invoice. First day totals $2,250; grand total $6,400. No duplicate charge for pre-existing shift bonuses. Add/remove multiple draft fees; blank, zero, negative, invalid amounts, and fees assigned to excluded shifts block creation.
+- [ ] Verify saved PDF and detail display both fees, then reopen the app and compare. Changing the underlying shifts does not change saved invoice fees or totals. Old invoices do not falsely show "Shifts changed since" solely because the guarantee display was changed.
+- [ ] Report → Earnings and PDF show extra $400 exactly once, with dated fee attributed to shift date/site and undated fee to period end. Select that site to show only the $250; select another employer to show neither. Test a fees-only invoice and an earnings range containing only its fee.
+- [ ] Delete the invoice; confirmation explains fees are removed from reports. The shifts remain intact; create a new invoice and reenter charges.
+- [ ] Test Dynamic Type, Dark Mode, VoiceOver, and PDF page breaks for a long list of fees.
 
 ---
 

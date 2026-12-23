@@ -67,6 +67,18 @@ struct InvoiceEditorView: View {
     @State private var dueOn = Date()
     @State private var excludedShiftIDs: Set<UUID> = []
     @State private var notes = ""
+    @State private var fees: [FeeDraft] = []
+
+    private struct FeeDraft: Identifiable {
+        var id = UUID()
+        var name = ""
+        var amountText = ""
+        var shiftID: UUID?
+        var charge: InvoiceCharge {
+            let cents = InvoiceMath.feeAmountCents(amountText) ?? 0
+            return InvoiceCharge(label: name.trimmingCharacters(in: .whitespacesAndNewlines), detail: "", amountCents: cents)
+        }
+    }
     @State private var errorMessage: String?
     @State private var previewItem: PDFPreviewItem?
 
@@ -116,7 +128,17 @@ struct InvoiceEditorView: View {
             return "The last service date is before the first."
         }
         let included = includedRows(rows)
-        if included.isEmpty { return "There are no shifts to bill in these dates." }
+        if included.isEmpty && fees.isEmpty { return "There are no shifts or fees to bill." }
+        let includedIDs = Set(included.map(\.id))
+        for fee in fees {
+            if fee.name.count > 120 { return "Keep fee names to 120 characters or fewer." }
+            if fee.charge.label.isEmpty || fee.charge.amountCents <= 0 {
+                return "Enter a name and positive dollar amount (up to two decimal places) for every additional fee."
+            }
+            if let id = fee.shiftID, !includedIDs.contains(id) {
+                return "A fee is assigned to a shift that is not included. Choose another shift or Entire invoice."
+            }
+        }
         if let running = included.first(where: { $0.shift.runningCase != nil }) {
             return "A case is still running on \(running.shift.date.formatted(.dateTime.month(.abbreviated).day())). Stop it before invoicing that day."
         }
@@ -131,7 +153,13 @@ struct InvoiceEditorView: View {
             senderEmail: senderEmail.trimmingCharacters(in: .whitespacesAndNewlines),
             billToName: billToName.trimmingCharacters(in: .whitespacesAndNewlines),
             billToAddress: billToAddress.trimmingCharacters(in: .whitespacesAndNewlines),
-            days: includedRows(rows).map(\.day)
+            days: includedRows(rows).map { row in
+                var day = row.day
+                let assigned = fees.filter { $0.shiftID == row.id }.map(\.charge)
+                day.additionalFees = assigned.isEmpty ? nil : assigned
+                return day
+            },
+            additionalFees: fees.filter { $0.shiftID == nil }.map(\.charge)
         )
     }
 
@@ -152,6 +180,7 @@ struct InvoiceEditorView: View {
                 billToSection
                 datesSection
                 shiftsSection(rows)
+                feesSection(rows)
                 Section("Notes (optional)") {
                     TextField("Shown at the bottom of the invoice", text: $notes, axis: .vertical)
                         .lineLimit(1...4)
@@ -279,6 +308,45 @@ struct InvoiceEditorView: View {
         }
     }
 
+    private func feesSection(_ rows: [ShiftRow]) -> some View {
+        Section {
+            ForEach(fees) { fee in
+                let binding = $fees.element(fee)
+                TextField("Fee name", text: binding.name)
+                    .accessibilityIdentifier("invoice.feeName")
+                TextField("Amount (USD)", text: binding.amountText)
+                    .keyboardType(.decimalPad)
+                    .accessibilityLabel("Fee amount")
+                    .accessibilityIdentifier("invoice.feeAmount")
+                Picker("Associated with", selection: binding.shiftID) {
+                    Text("Entire invoice").tag(Optional<UUID>.none)
+                    ForEach(includedRows(rows)) { row in
+                        Text(row.shift.date.formatted(date: .abbreviated, time: .omitted) + " · " + row.day.siteName)
+                            .tag(Optional(row.id))
+                    }
+                    if let id = fee.shiftID, !includedRows(rows).contains(where: { $0.id == id }) {
+                        Text("Shift not included").tag(Optional(id))
+                    }
+                }
+                Button("Remove fee", role: .destructive) {
+                    fees.removeAll { $0.id == fee.id }
+                }
+                .frame(minHeight: 44)
+            }
+            Button {
+                fees.append(FeeDraft())
+            } label: {
+                Label("Add Fee", systemImage: "plus.circle")
+            }
+            .accessibilityIdentifier("invoice.addFee")
+            .frame(minHeight: 44)
+        } header: {
+            Text("Additional Fees")
+        } footer: {
+            Text("Add only fees not already logged with a shift. Entire-invoice fees count toward earnings at the end of the service period. Changing employers clears draft fees. Do not enter patient information.")
+        }
+    }
+
     private func shiftLabel(_ row: ShiftRow) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
@@ -317,7 +385,7 @@ struct InvoiceEditorView: View {
     @ViewBuilder
     private func summarySection(_ rows: [ShiftRow], problem: String?) -> some View {
         let included = includedRows(rows)
-        let totalCents = included.reduce(0) { $0 + $1.day.totalCents }
+        let totalCents = snapshot(rows).totalCents
         Section {
             LabeledContent("Invoice number", value: number)
             LabeledContent("Days billed", value: "\(included.count)")
@@ -377,6 +445,7 @@ struct InvoiceEditorView: View {
         billToAddress = employer.billingAddress ?? ""
         employerCode = employer.invoiceCode ?? InvoiceMath.suggestedCode(from: employer.name)
         excludedShiftIDs = []
+        fees = []
 
         // Default to what hasn't been invoiced yet for this employer, going
         // back to the start of last month so a long history isn't all listed.

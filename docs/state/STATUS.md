@@ -1,6 +1,13 @@
 # AnesPayTracker Status
 
-Last updated: 2026-11-15
+Last updated: 2026-12-23
+
+
+## 2026-12-23 update (contract guarantees and invoice fees)
+
+- Added employer-specific conditional case-time guarantees (exclusive threshold, target hours), frozen on new shifts with a per-shift override. Existing minimum remains separate; invoice shows cases, actual charge and guarantee adjustment. Existing invoice snapshots retain original contents.
+- Added named extra fees on a selected invoice day or the entire invoice, included once in Earnings (screen and PDF). Undated fees are attributed to the period end; no change to paycheck estimation. Deleting invoice removes its additional fees from earnings, not shifts.
+- Local 26 Python verifiers and Swift pay-math tests passed. Local Xcode compile attempt blocked by sandbox restrictions on Swift macro plugins / simulator services; GitHub Actions compile and UI QA still required. See C15 in QA plan.
 
 ## 2026-11-19 update (automated UI tests)
 
