@@ -3,16 +3,6 @@ import SwiftData
 
 // MARK: - Streak Status View
 
-struct StreakStatusView: View {
-    var body: some View {
-        NavigationStack {
-            StreakStatusContent()
-        }
-    }
-}
-
-/// The streak list without its own NavigationStack, so it can also be pushed
-/// from Home.
 struct StreakStatusContent: View {
     @Query private var employers: [Employer]
     @Query(sort: \Shift.date, order: .reverse) private var allShifts: [Shift]

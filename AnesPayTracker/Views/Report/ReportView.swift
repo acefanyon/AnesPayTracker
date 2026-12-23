@@ -10,7 +10,7 @@ struct ReportView: View {
     @Query(sort: \Shift.date) private var allShifts: [Shift]
     @Query(sort: \Site.name) private var allSites: [Site]
 
-    @State private var reportMode: ReportMode = .earnings
+    let reportMode: ReportMode
     @State private var dateRange: ReportDateRange = .thisMonth
     @State private var bonusPayoutDateRange: BonusPayoutDateRange = .thisQuarter
     @State private var paycheckDateRange: BonusPayoutDateRange = .thisMonth
@@ -155,40 +155,35 @@ struct ReportView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    InvoicesLinkCard()
+        ScrollView {
+            VStack(spacing: 20) {
+                ReportFiltersCard(
+                    reportMode: reportMode,
+                    dateRange: $dateRange,
+                    bonusPayoutDateRange: $bonusPayoutDateRange,
+                    paycheckDateRange: $paycheckDateRange,
+                    customStart: $customStart,
+                    customEnd: $customEnd,
+                    selectedEmployer: $selectedEmployer,
+                    selectedSite: $selectedSite,
+                    employers: employers,
+                    sites: allSites
+                )
 
-                    ReportFiltersCard(
-                        reportMode: $reportMode,
-                        dateRange: $dateRange,
-                        bonusPayoutDateRange: $bonusPayoutDateRange,
-                        paycheckDateRange: $paycheckDateRange,
-                        customStart: $customStart,
-                        customEnd: $customEnd,
-                        selectedEmployer: $selectedEmployer,
-                        selectedSite: $selectedSite,
-                        employers: employers,
-                        sites: allSites
-                    )
-
-                    if reportMode == .earnings {
-                        earningsReportBody
-                    } else if reportMode == .bonusPayouts {
-                        bonusPayoutReportBody
-                    } else {
-                        paycheckEstimatorBody
-                    }
+                if reportMode == .earnings {
+                    earningsReportBody
+                } else if reportMode == .bonusPayouts {
+                    bonusPayoutReportBody
+                } else {
+                    paycheckEstimatorBody
                 }
-                .padding(16)
-                .padding(.bottom, 24)
             }
-            .navigationTitle("Report")
-            .addShiftToolbarButton()
-            .sheet(item: $pdfPreviewItem) { item in
-                PDFPreviewSheet(url: item.url)
-            }
+            .padding(16)
+            .padding(.bottom, 24)
+        }
+        .navigationTitle(reportMode.rawValue)
+        .sheet(item: $pdfPreviewItem) { item in
+            PDFPreviewSheet(url: item.url)
         }
     }
 
@@ -472,7 +467,7 @@ struct BonusPayoutRow: Identifiable {
 // MARK: - Filters Card
 
 struct ReportFiltersCard: View {
-    @Binding var reportMode: ReportMode
+    let reportMode: ReportMode
     @Binding var dateRange: ReportDateRange
     @Binding var bonusPayoutDateRange: BonusPayoutDateRange
     @Binding var paycheckDateRange: BonusPayoutDateRange
@@ -492,71 +487,44 @@ struct ReportFiltersCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Filters")
-                .font(.subheadline.bold())
-                .foregroundStyle(.secondary)
-                .textCase(.uppercase)
-                .tracking(0.5)
-
-            Picker("Report type", selection: $reportMode) {
-                ForEach(ReportMode.allCases, id: \.self) { mode in
-                    Text(mode.rawValue).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], alignment: .leading, spacing: 8) {
+            LabeledContent("Date range") {
                 if reportMode == .earnings {
-                    ForEach(ReportDateRange.allCases, id: \.self) { range in
-                        FilterChip(label: range.rawValue, isSelected: dateRange == range) { dateRange = range }
+                    Picker("Date range", selection: $dateRange) {
+                        ForEach(ReportDateRange.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
-                } else if reportMode == .bonusPayouts {
-                    ForEach(BonusPayoutDateRange.allCases, id: \.self) { range in
-                        FilterChip(label: range.rawValue, isSelected: bonusPayoutDateRange == range) { bonusPayoutDateRange = range }
-                    }
+                    .labelsHidden()
                 } else {
-                    ForEach(BonusPayoutDateRange.allCases, id: \.self) { range in
-                        FilterChip(label: range.rawValue, isSelected: paycheckDateRange == range) { paycheckDateRange = range }
+                    Picker("Date range", selection: reportMode == .bonusPayouts ? $bonusPayoutDateRange : $paycheckDateRange) {
+                        ForEach(BonusPayoutDateRange.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
+                    .labelsHidden()
                 }
             }
+            .pickerStyle(.menu)
 
             if (reportMode == .earnings && dateRange == .custom) || (reportMode == .bonusPayouts && bonusPayoutDateRange == .custom) || (reportMode == .paycheckEstimator && paycheckDateRange == .custom) {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("From").font(.caption).foregroundStyle(.secondary)
-                        DatePicker("", selection: $customStart, displayedComponents: .date).labelsHidden()
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("To").font(.caption).foregroundStyle(.secondary)
-                        DatePicker("", selection: $customEnd, displayedComponents: .date).labelsHidden()
-                    }
-                }
+                DatePicker("From", selection: $customStart, in: ...customEnd, displayedComponents: .date)
+                DatePicker("To", selection: $customEnd, in: customStart..., displayedComponents: .date)
             }
 
             if employers.count > 1 {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Employer").font(.caption).foregroundStyle(.secondary)
+                LabeledContent("Employer") {
                     Picker("Employer", selection: $selectedEmployer) {
                         Text("All").tag(Optional<Employer>.none)
-                        ForEach(employers) { emp in
-                            Text(emp.name).tag(Optional(emp))
-                        }
+                        ForEach(employers) { Text($0.name).tag(Optional($0)) }
                     }
-                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .onChange(of: selectedEmployer) { _, _ in selectedSite = nil }
                 }
             }
 
             if filteredSites.count > 1 {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Site / Location").font(.caption).foregroundStyle(.secondary)
+                LabeledContent("Site") {
                     Picker("Site", selection: $selectedSite) {
                         Text("All").tag(Optional<Site>.none)
-                        ForEach(filteredSites) { site in
-                            Text(site.name).tag(Optional(site))
-                        }
+                        ForEach(filteredSites) { Text($0.name).tag(Optional($0)) }
                     }
-                    .pickerStyle(.menu)
+                    .labelsHidden()
                 }
             }
         }
@@ -1102,42 +1070,6 @@ struct PaycheckEstimatorTableCard: View {
         let start = row.aggregationStart.formatted(.dateTime.month(.twoDigits).day(.twoDigits))
         let end = row.aggregationEnd.formatted(.dateTime.month(.twoDigits).day(.twoDigits))
         return "Worked \(worked) · Aggregates \(start)–\(end)"
-    }
-}
-
-// MARK: - Invoices Link
-
-/// Opens the invoice list from the top of the Report tab.
-struct InvoicesLinkCard: View {
-    var body: some View {
-        NavigationLink {
-            InvoiceListView()
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "doc.text.fill")
-                    .font(.title3)
-                    .foregroundStyle(Color.accent)
-                    .frame(width: 32)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Invoices")
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                    Text("Create, view and share invoices")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption.bold())
-                    .foregroundStyle(.tertiary)
-            }
-            .padding(16)
-            .frame(minHeight: 44)
-            .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens your invoices")
-        .accessibilityIdentifier("report.invoicesLink")
     }
 }
 

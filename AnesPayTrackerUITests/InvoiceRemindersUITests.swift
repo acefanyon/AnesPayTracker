@@ -24,6 +24,7 @@ final class InvoiceRemindersUITests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(identifier: "invoiceDue.create").count, 1, "Only Case Group is due; Day Rate Partners has no reminders")
         screenshot(app, "01 Home shows Invoice due")
 
+        XCTAssertTrue(scrollTo(app.buttons["invoiceDue.create"], in: app))
         app.buttons["invoiceDue.create"].tap()
         XCTAssertTrue(app.navigationBars["New Invoice"].waitForExistence(timeout: 10), "Create should open the New Invoice form")
         screenshot(app, "02 New Invoice opened from the reminder")
@@ -42,7 +43,7 @@ final class InvoiceRemindersUITests: XCTestCase {
 
         goBack(app) // invoice → list
         goBack(app) // list → Home
-        XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Invoice due"].exists, "The due card should be gone once the invoice exists")
         screenshot(app, "05 Home after creating the invoice")
     }
@@ -51,7 +52,9 @@ final class InvoiceRemindersUITests: XCTestCase {
     @MainActor
     func test02_ReminderSettings() {
         let app = launchApp()
-        openTab(app, "Settings")
+        let settings = app.navigationBars["Today"].buttons["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        settings.tap()
         let reminders = app.buttons["Reminders & Payments"]
         XCTAssertTrue(reminders.waitForExistence(timeout: 10), "Settings should link to Reminders & Payments")
         reminders.tap()
@@ -90,8 +93,10 @@ final class InvoiceRemindersUITests: XCTestCase {
         XCTAssertFalse(text(app, containing: "Current period").exists, "Turning reminders off hides the schedule details")
         screenshot(app, "10 Case Group reminders off")
 
-        openTab(app, "Home")
-        XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 10))
+        goBack(app)
+        goBack(app)
+        goBack(app)
+        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Invoice due"].exists, "With reminders off, nothing is due on Home")
         screenshot(app, "11 Home with reminders off")
     }
@@ -101,7 +106,9 @@ final class InvoiceRemindersUITests: XCTestCase {
     @MainActor
     func test03_PaymentTracking() {
         let app = launchApp()
-        openTab(app, "Settings")
+        let settings = app.navigationBars["Today"].buttons["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        settings.tap()
         app.buttons["Reminders & Payments"].tap()
 
         let tracking = app.switches["Track invoice payments"]
@@ -118,12 +125,14 @@ final class InvoiceRemindersUITests: XCTestCase {
         allowNotificationsIfAsked()
         XCTAssertEqual(tracking.value as? String, "1", "Payment tracking should now be on")
 
-        openTab(app, "Home")
+        goBack(app)
+        goBack(app)
         let unpaidCard = app.buttons["invoices.unpaidCard"]
         require(unpaidCard, in: app, "Home should show the unpaid invoice")
         XCTAssertTrue(text(app, containing: "1 overdue").exists, "The old invoice is past its due date")
         screenshot(app, "13 Home shows unpaid invoice")
 
+        XCTAssertTrue(scrollTo(unpaidCard, in: app))
         unpaidCard.tap()
         XCTAssertTrue(app.staticTexts["Overdue"].waitForExistence(timeout: 10), "The list should mark it Overdue")
         screenshot(app, "14 Invoice list shows Overdue")
@@ -141,10 +150,10 @@ final class InvoiceRemindersUITests: XCTestCase {
         // Close and reopen with the same data.
         app.terminate()
         let reopened = launchApp(keepStore: true)
-        XCTAssertTrue(reopened.navigationBars["Home"].waitForExistence(timeout: 15))
+        XCTAssertTrue(reopened.navigationBars["Today"].waitForExistence(timeout: 15))
         XCTAssertFalse(reopened.buttons["invoices.unpaidCard"].exists, "Nothing should be unpaid after reopening")
-        openTab(reopened, "Report")
-        let invoicesLink = reopened.buttons["report.invoicesLink"]
+        openTab(reopened, "Admin")
+        let invoicesLink = reopened.buttons["admin.invoices"]
         XCTAssertTrue(invoicesLink.waitForExistence(timeout: 10))
         invoicesLink.tap()
         XCTAssertTrue(text(reopened, containing: "Paid ").waitForExistence(timeout: 10), "The invoice should still be Paid after reopening")
@@ -154,21 +163,32 @@ final class InvoiceRemindersUITests: XCTestCase {
     /// Smoke check: every tab still opens with the scenario's data.
     @MainActor
     func test04_EveryTabOpens() {
-        let app = launchApp()
-        XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 15))
-        screenshot(app, "17 Home")
-        for tab in ["Calendar", "Pay Periods", "Report", "Settings"] {
+        let app = launchApp(presentation: true)
+        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 15))
+        screenshot(app, "17 Today")
+        for tab in ["Schedule", "Admin"] {
             openTab(app, tab)
-            XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10), "\(tab) should open")
+            XCTAssertTrue(app.navigationBars[tab].waitForExistence(timeout: 10), "\(tab) should open")
             screenshot(app, "18 \(tab)")
         }
     }
+    @MainActor
+    func test06_LargestText() {
+        let app = launchApp(presentation: true, largeText: true)
+        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 15))
+        screenshot(app, "21 Today at largest text")
+        openTab(app, "Schedule")
+        XCTAssertTrue(app.navigationBars["Schedule"].waitForExistence(timeout: 10))
+        screenshot(app, "22 Schedule at largest text")
+    }
+
     /// C15: a named undated fee is included once in the saved invoice.
     @MainActor
     func test05_InvoiceFeeAddsToTotal() {
         let app = launchApp()
         let due = app.buttons["invoiceDue.create"]
         require(due, in: app, "A prefilling invoice reminder should exist")
+        XCTAssertTrue(scrollTo(due, in: app))
         due.tap()
         let addFee = app.buttons["invoice.addFee"]
         XCTAssertTrue(scrollTo(addFee, in: app), "Additional Fees section should be available")
@@ -189,7 +209,7 @@ final class InvoiceRemindersUITests: XCTestCase {
         create.tap()
         XCTAssertTrue(app.staticTexts["Total due"].waitForExistence(timeout: 10))
         XCTAssertTrue(text(app, containing: "$5,356.67").exists)
-        let fee = app.staticTexts["Administrative fee"]
+        let fee = text(app, containing: "Administrative fee")
         XCTAssertTrue(scrollTo(fee, in: app), "Saved invoice should display the named fee")
         screenshot(app, "20 Saved invoice additional fee")
     }

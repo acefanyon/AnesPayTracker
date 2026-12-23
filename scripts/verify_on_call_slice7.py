@@ -57,7 +57,7 @@ def main() -> int:
     require('MetaRow(label: "On-Call"' in detail, "Shift detail metadata should show on-call status", failures)
 
     require("if shift.isOnCall" in calendar, "Calendar should distinguish on-call shifts visually", failures)
-    require('Text("OC")' in calendar, "Calendar day chips should mark on-call shifts", failures)
+    require('Image(systemName: "phone.fill")' in calendar, "Calendar day chips should mark on-call shifts", failures)
     require("phone.badge.clock" in calendar, "Calendar month summary should count on-call shifts", failures)
 
     require("var totalOnCall: Decimal" in pay_period, "Pay period totals should calculate on-call pay separately", failures)

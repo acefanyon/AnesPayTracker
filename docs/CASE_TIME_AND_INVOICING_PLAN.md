@@ -89,9 +89,9 @@ Per-employer and productivity reports (days, cases, case hours, add-ons, earning
 
 Start/end shift and start/stop case from the Watch and the iPhone Lock Screen, built on `CaseTracker`.
 
-## App structure: the next major version (direction, not yet built)
+## App structure (implemented December 2026)
 
-The next major version is a UI overhaul, organised by how often each function is used: Today (start/stop, today's entry, earnings), Schedule (calendar), Admin (pay periods, invoices, reports, exports), with setup behind a gear icon. New features are placed where they will live after the tabs are merged.
+The main interface is organised by how often each function is used: Today (start/stop, today's entry, earnings), Schedule (calendar), Admin (pay periods, invoices, reports, exports), with setup behind a gear icon. Reports open directly from Admin. Use the gear on any tab for setup.
 
 Goal set by Jason on 2026-11-16: the overhaul is built to Apple's current Human Interface Guidelines and App Store Review Guidelines (see "Interface and Apple platform guidelines" in `AGENTS.md`). That means:
 

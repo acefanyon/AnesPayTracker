@@ -3,6 +3,14 @@
 Last updated: 2026-12-23
 
 
+## 2026-12-23 update (navigation redesign)
+
+- Today replaces Home. Its seven-day chart includes today and the previous six local calendar days. It sums saved shift totals, including bonuses, without invoice-only fees. The Earnings report remains the place to include fees.
+- Schedule replaces Calendar. Tap any open day to log a shift or a worked day to inspect it. At accessibility text sizes, use the date list instead of a seven-column grid.
+- Admin opens invoices, pay periods and the three reports directly. The gear on each tab opens Settings. Older QA instructions referring to Home, Calendar, Report or the Settings tab use these new paths.
+- To demo, choose Presentation in Xcode, select an iPhone simulator and Run. This Debug scheme creates fictional shifts and an invoice in memory on each launch. Use the standard AnesPayTracker scheme for persistence testing. Preferences still belong to the installed app, so use a simulator, not a tester’s phone.
+- Review before release: check VoiceOver navigation, dark appearance, the largest Dynamic Type sizes and PDFs. The older App Store screenshots predate this design.
+
 ## 2026-12-23 update (contract guarantees and invoice fees)
 
 - Added employer-specific conditional case-time guarantees (exclusive threshold, target hours), frozen on new shifts with a per-shift override. Existing minimum remains separate; invoice shows cases, actual charge and guarantee adjustment. Existing invoice snapshots retain original contents.

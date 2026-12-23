@@ -8,8 +8,6 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
     
     @State private var showAddEmployer = false
-    @State private var showCalendarSettings = false
-    @State private var selectedEmployer: Employer?
     
     /// Version and build from the app bundle, e.g. "1.1 (6)", so testers can
     /// tell which TestFlight build is installed.
@@ -20,79 +18,74 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
-                // Employers
-                Section {
-                    ForEach(employers) { employer in
-                        NavigationLink {
-                            EmployerDetailSettings(employer: employer)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(employer.name).font(.body.bold())
-                                Text("\(employer.sites.count) site\(employer.sites.count == 1 ? "" : "s") · \(employer.payCadence.rawValue)")
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(.vertical, 4)
-                        }
-                    }
-                    
-                    Button {
-                        showAddEmployer = true
+        List {
+            // Employers
+            Section {
+                ForEach(employers) { employer in
+                    NavigationLink {
+                        EmployerDetailSettings(employer: employer)
                     } label: {
-                        Label("Add Employer", systemImage: "plus.circle.fill")
-                            .foregroundStyle(Color.accent)
-                    }
-                } header: {
-                    Text("Employers")
-                }
-                
-                // Invoices
-                Section("Invoices") {
-                    NavigationLink("Reminders & Payments") {
-                        InvoiceSettingsView()
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(employer.name).font(.body.bold())
+                            Text("\(employer.sites.count) site\(employer.sites.count == 1 ? "" : "s") · \(employer.payCadence.rawValue)")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 4)
                     }
                 }
 
-                // Calendar
-                Section("Calendar") {
-                    NavigationLink("Calendar Sync") {
-                        CalendarSettingsView()
-                    }
+                Button {
+                    showAddEmployer = true
+                } label: {
+                    Label("Add Employer", systemImage: "plus.circle.fill")
+                        .foregroundStyle(Color.accent)
                 }
-                
-                // Display
-                Section("Display") {
-                    NavigationLink("Text Size") {
-                        TextSizeSettings()
-                    }
-                }
-                
-                // About
-                Section {
-                    HStack {
-                        Text("Version")
-                        Spacer()
-                        Text(appVersionText).foregroundStyle(.secondary)
-                    }
-                    HStack {
-                        Text("Data Storage")
-                        Spacer()
-                        // The iCloud capability is not enabled, so nothing syncs.
-                        Text("This device only").foregroundStyle(.secondary).font(.footnote)
-                    }
-                } header: {
-                    Text("About")
+            } header: {
+                Text("Employers")
+            }
+
+            // Invoices
+            Section("Invoices") {
+                NavigationLink("Reminders & Payments") {
+                    InvoiceSettingsView()
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                Color.clear.frame(height: 120)
+
+            // Calendar
+            Section("Calendar") {
+                NavigationLink("Calendar Sync") {
+                    CalendarSettingsView()
+                }
             }
-            .navigationTitle("Settings")
-            .sheet(isPresented: $showAddEmployer) {
-                EmployerSetupWizard()
+
+            // Display
+            Section("Display") {
+                NavigationLink("Text Size") {
+                    TextSizeSettings()
+                }
             }
+
+            // About
+            Section {
+                HStack {
+                    Text("Version")
+                    Spacer()
+                    Text(appVersionText).foregroundStyle(.secondary)
+                }
+                HStack {
+                    Text("Data Storage")
+                    Spacer()
+                    // The iCloud capability is not enabled, so nothing syncs.
+                    Text("This device only").foregroundStyle(.secondary).font(.footnote)
+                }
+            } header: {
+                Text("About")
+            }
+        }
+        .navigationTitle("Settings")
+        .sheet(isPresented: $showAddEmployer) {
+            EmployerSetupWizard()
         }
     }
 }
@@ -261,9 +254,6 @@ struct EmployerDetailSettings: View {
                     Label("Delete Employer", systemImage: "trash")
                 }
             }
-        }
-        .safeAreaInset(edge: .bottom) {
-            Color.clear.frame(height: 120)
         }
         .navigationTitle(employer.name)
         .confirmationDialog("Delete \(employer.name)?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {

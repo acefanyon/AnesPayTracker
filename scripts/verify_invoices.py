@@ -168,7 +168,8 @@ checks.update({
         and 'Button("Done") { dismiss() }' in REPORT
         and "QLPreviewController" in REPORT
     ),
-    "Invoices open from the Report tab": "InvoicesLinkCard()" in REPORT and "InvoiceListView()" in REPORT,
+    "Invoices open directly from Admin": "InvoiceListView()" in (APP / "App/ContentView.swift").read_text() and "InvoicesLinkCard" not in REPORT,
+    "Search matches both number and recipient": "number.localizedCaseInsensitiveContains" in LIST and "billToName.localizedCaseInsensitiveContains" in LIST,
     "New files are compiled into the app": all(
         f"{path} in Sources */," in PROJECT
         for path in (

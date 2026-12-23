@@ -10,9 +10,12 @@ extension XCTestCase {
     /// Launches the app with the made-up invoice scenario. `keepStore` reuses
     /// the data from the previous launch instead of starting fresh.
     @discardableResult
-    func launchApp(keepStore: Bool = false) -> XCUIApplication {
+    func launchApp(keepStore: Bool = false, presentation: Bool = false, largeText: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-UITestScenario", "invoices"] + (keepStore ? ["-UITestKeepStore", "YES"] : [])
+        app.launchArguments = ["-UITestScenario", presentation ? "presentation" : "invoices"] + (keepStore ? ["-UITestKeepStore", "YES"] : [])
+        if largeText {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-UIUserInterfaceStyle", "Dark"]
+        }
         app.launch()
         return app
     }

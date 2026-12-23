@@ -8,7 +8,7 @@ struct ContentView: View {
     
     @State private var showSetupWizard = false
     @State private var showAddShift = false
-    @State private var selectedTab: AppTab = .home
+    @State private var selectedTab: AppTab = .today
     
     var body: some View {
         Group {
@@ -24,14 +24,12 @@ struct ContentView: View {
         .sheet(isPresented: $showAddShift) {
             AddShiftView()
         }
-        .onAppear {
-            if employers.isEmpty {
-                showSetupWizard = true
-            }
-        }
         // Invoice reminders are local notifications planned from the data,
         // so rebuild them whenever the app opens or is left.
         .onChange(of: scenePhase) { _, phase in
+            #if DEBUG
+            guard !ProcessInfo.processInfo.arguments.contains("presentation") else { return }
+            #endif
             guard phase == .active || phase == .background else { return }
             Task { await InvoiceNotificationScheduler.reschedule(context: modelContext) }
         }
@@ -40,34 +38,14 @@ struct ContentView: View {
     private var mainContent: some View {
         TabView(selection: $selectedTab) {
             HomeView()
-                .tabItem {
-                    Label("Home", systemImage: "house")
-                }
-                .tag(AppTab.home)
-
+                .tabItem { Label("Today", systemImage: "sun.max.fill") }
+                .tag(AppTab.today)
             CalendarView()
-                .tabItem {
-                    Label("Calendar", systemImage: "calendar")
-                }
-                .tag(AppTab.calendar)
-            
-            PayPeriodView()
-                .tabItem {
-                    Label("Pay Periods", systemImage: "dollarsign.circle")
-                }
-                .tag(AppTab.payPeriods)
-            
-            ReportView()
-                .tabItem {
-                    Label("Report", systemImage: "doc.text")
-                }
-                .tag(AppTab.report)
-            
-            SettingsView()
-                .tabItem {
-                    Label("Settings", systemImage: "gear")
-                }
-                .tag(AppTab.settings)
+                .tabItem { Label("Schedule", systemImage: "calendar") }
+                .tag(AppTab.schedule)
+            AdminView()
+                .tabItem { Label("Admin", systemImage: "tray.full.fill") }
+                .tag(AppTab.admin)
         }
         .environment(\.addShift, { showAddShift = true })
         .tint(Color.accent)
@@ -75,45 +53,118 @@ struct ContentView: View {
 }
 
 enum AppTab: Hashable {
-    case home, calendar, payPeriods, report, settings
+    case today, schedule, admin
 }
 
-// MARK: - Welcome View
+private struct AdminView: View {
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Billing") {
+                    NavigationLink {
+                        InvoiceListView()
+                    } label: {
+                        AdminRow("Invoices", "Create, share and track payments", "doc.text.fill", .teal)
+                    }
+                    .accessibilityIdentifier("admin.invoices")
+                    NavigationLink {
+                        PayPeriodView()
+                    } label: {
+                        AdminRow("Pay Periods", "Review shifts and reconcile pay", "calendar.badge.clock", .indigo)
+                    }
+                }
+                Section("Reports & PDF export") {
+                    ForEach(ReportMode.allCases, id: \.self) { mode in
+                        NavigationLink {
+                            ReportView(reportMode: mode)
+                        } label: {
+                            switch mode {
+                            case .earnings:
+                                AdminRow(mode.rawValue, "Shifts and fees by service date", "chart.bar.fill", .blue)
+                            case .bonusPayouts:
+                                AdminRow(mode.rawValue, "Bonuses by payout date", "star.fill", .orange)
+                            case .paycheckEstimator:
+                                AdminRow(mode.rawValue, "Projected pay by check date", "banknote.fill", .green)
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Admin")
+            .settingsButton()
+        }
+    }
+}
+
+private struct AdminRow: View {
+    let title: String
+    let detail: String
+    let symbol: String
+    let color: Color
+
+    init(_ title: String, _ detail: String, _ symbol: String, _ color: Color) {
+        self.title = title
+        self.detail = detail
+        self.symbol = symbol
+        self.color = color
+    }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .foregroundStyle(color)
+                .frame(width: 40, height: 40)
+                .background(color.opacity(0.13), in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.headline)
+                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    func settingsButton() -> some View {
+        toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink {
+                    SettingsView()
+                } label: {
+                    Label("Settings", systemImage: "gearshape")
+                }
+            }
+        }
+    }
+}
 
 struct WelcomeView: View {
     @Binding var showSetupWizard: Bool
-    
+
     var body: some View {
-        VStack(spacing: 32) {
-            Spacer()
-            
-            Image(systemName: "cross.case.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(Color.accent)
-            
-            VStack(spacing: 12) {
-                Text("AnesPay")
-                    .font(.largeTitle.bold())
-                Text("Track your shifts and pay across\nall your employers and sites.")
-                    .font(.title3)
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                Image(systemName: "waveform.path.ecg.rectangle.fill")
+                    .font(.largeTitle).foregroundStyle(Color.accent)
+                Text("AnesPay").font(.largeTitle.bold())
+                Text("From your first case to payday.")
+                    .font(.title2).foregroundStyle(.secondary)
+                AdminRow("Today", "Time cases and log your shifts.", "sun.max.fill", .orange)
+                AdminRow("Schedule", "Review your month or plan a week.", "calendar", .blue)
+                AdminRow("Admin", "Check pay and send invoices.", "tray.full.fill", .teal)
             }
-            
-            Spacer()
-            
-            Button {
-                showSetupWizard = true
-            } label: {
-                Text("Get Started")
-                    .font(.title3.bold())
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 18)
+            .padding(28)
+        }
+        .safeAreaInset(edge: .bottom) {
+            Button { showSetupWizard = true } label: {
+                Text("Set Up Employer").frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .padding(.horizontal, 32)
-            .padding(.bottom, 48)
+            .padding()
         }
     }
 }

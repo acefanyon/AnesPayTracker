@@ -22,7 +22,7 @@ struct InvoiceSettingsView: View {
         List {
             if notificationsDenied {
                 Section {
-                    Label("Notifications are off for AnesPay, so reminders only appear on Home.", systemImage: "bell.slash")
+                    Label("Notifications are off for AnesPay, so reminders only appear on Today.", systemImage: "bell.slash")
                         .font(.subheadline)
                     Button("Open Notification Settings") {
                         if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
@@ -43,7 +43,7 @@ struct InvoiceSettingsView: View {
             } header: {
                 Text("Invoice Reminders")
             } footer: {
-                Text("When a period ends with shifts that aren't on an invoice, Home shows it as due and AnesPay reminds you at 9 AM the next day, then weekly until you create the invoice.")
+                Text("When a period ends with shifts that aren't on an invoice, Today shows it as due and AnesPay reminds you at 9 AM the next day, then weekly until you create the invoice.")
             }
 
             Section {

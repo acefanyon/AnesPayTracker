@@ -4,65 +4,63 @@ import SwiftData
 // MARK: - Pay Period View
 
 struct PayPeriodView: View {
-    @Query private var employers: [Employer]
+    @Query(sort: \Employer.name) private var employers: [Employer]
     @Query(sort: \Shift.date, order: .reverse) private var allShifts: [Shift]
     
     @State private var selectedEmployer: Employer?
-    @State private var displayedYear: Int = Calendar.current.component(.year, from: Date())
     @State private var selectedShift: Shift?
     
-    var filteredShifts: [Shift] {
-        if let emp = selectedEmployer {
-            return allShifts.filter { $0.site?.employer?.id == emp.id }
-        }
-        return allShifts
-    }
-    
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                // Employer filter
-                if employers.count > 1 {
-                    EmployerFilterBar(employers: employers, selected: $selectedEmployer)
+        VStack(spacing: 0) {
+            // Employer filter
+            if employers.count > 1 {
+                Picker("Employer", selection: Binding(
+                    get: { selectedEmployer ?? employers.first },
+                    set: { selectedEmployer = $0 }
+                )) {
+                    ForEach(employers) { employer in
+                        Text(employer.name).tag(Optional(employer))
+                    }
                 }
-                
-                ScrollView {
-                    VStack(spacing: 16) {
-                        if let employer = selectedEmployer ?? employers.first {
-                            if !employer.hasReliablePayPeriods {
-                                PayScheduleSetupCard(
-                                    title: "Pay period dates are estimated",
-                                    message: "\(employer.name) has no known pay-period end date, so these periods are guessed and may not match your real schedule. Add one in Settings → \(employer.name) → Open Full Employer Editor → Use paycheck calendar anchors."
+                .pickerStyle(.menu)
+                .frame(minHeight: 44)
+            }
+
+            ScrollView {
+                VStack(spacing: 16) {
+                    if let employer = selectedEmployer ?? employers.first {
+                        if !employer.hasReliablePayPeriods {
+                            PayScheduleSetupCard(
+                                title: "Pay period dates are estimated",
+                                message: "\(employer.name) has no known pay-period end date, so these periods are guessed and may not match your real schedule. Add one in Settings → \(employer.name) → Open Full Employer Editor → Use paycheck calendar anchors."
+                            )
+                        }
+                        let periods = payPeriodGroups(for: employer)
+                        if periods.isEmpty {
+                            EmptyStateView(
+                                icon: "dollarsign.circle",
+                                title: "No pay periods yet",
+                                message: "Shifts will appear here once you add them."
+                            )
+                            .padding(.top, 60)
+                        } else {
+                            ForEach(periods, id: \.start) { period in
+                                PayPeriodCard(
+                                    period: period,
+                                    employer: employer,
+                                    onSelectShift: { selectedShift = $0 }
                                 )
-                            }
-                            let periods = payPeriodGroups(for: employer)
-                            if periods.isEmpty {
-                                EmptyStateView(
-                                    icon: "dollarsign.circle",
-                                    title: "No pay periods yet",
-                                    message: "Shifts will appear here once you add them."
-                                )
-                                .padding(.top, 60)
-                            } else {
-                                ForEach(periods, id: \.start) { period in
-                                    PayPeriodCard(
-                                        period: period,
-                                        employer: employer,
-                                        onSelectShift: { selectedShift = $0 }
-                                    )
-                                }
                             }
                         }
                     }
-                    .padding(16)
-                    .padding(.bottom, 24)
                 }
+                .padding(16)
+                .padding(.bottom, 24)
             }
-            .navigationTitle("Pay Periods")
-            .addShiftToolbarButton()
-            .sheet(item: $selectedShift) { shift in
-                ShiftDetailView(shift: shift)
-            }
+        }
+        .navigationTitle("Pay Periods")
+        .sheet(item: $selectedShift) { shift in
+            ShiftDetailView(shift: shift)
         }
     }
     
@@ -86,7 +84,7 @@ struct PayPeriodView: View {
     }
     
     private func payPeriodGroups(for employer: Employer) -> [PeriodGroup] {
-        let shiftsForEmployer = filteredShifts.filter { $0.site?.employer?.id == employer.id }
+        let shiftsForEmployer = allShifts.filter { $0.site?.employer?.id == employer.id }
         guard !shiftsForEmployer.isEmpty else { return [] }
         
         let calendar = Calendar.current
@@ -111,49 +109,6 @@ struct PayPeriodView: View {
         }
         
         return groups.sorted { $0.start > $1.start }
-    }
-}
-
-// MARK: - Employer Filter Bar
-
-struct EmployerFilterBar: View {
-    let employers: [Employer]
-    @Binding var selected: Employer?
-    
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                FilterChip(label: "All", isSelected: selected == nil) {
-                    selected = nil
-                }
-                ForEach(employers) { emp in
-                    FilterChip(label: emp.name, isSelected: selected?.id == emp.id) {
-                        selected = emp
-                    }
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-        }
-        .background(Color.secondary.opacity(0.04))
-    }
-}
-
-struct FilterChip: View {
-    let label: String
-    let isSelected: Bool
-    let action: () -> Void
-    
-    var body: some View {
-        Button(action: action) {
-            Text(label)
-                .font(.footnote.bold())
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(isSelected ? Color.accent : Color.secondary.opacity(0.12), in: Capsule())
-                .foregroundStyle(isSelected ? .white : .primary)
-        }
-        .buttonStyle(.plain)
     }
 }
 

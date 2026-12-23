@@ -3,12 +3,21 @@ import SwiftData
 
 // MARK: - Invoice List
 
-/// Every invoice created on this device, newest first. Opened from the Report tab.
+/// Every invoice created on this device, newest first. Opened from the Admin tab.
 struct InvoiceListView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Invoice.issuedOn, order: .reverse) private var invoices: [Invoice]
     @Query private var employers: [Employer]
     @AppStorage(InvoiceSettingsKey.tracksPayments) private var tracksPayments = false
+
+    @State private var search = ""
+
+    private var results: [Invoice] {
+        let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        return term.isEmpty ? invoices : invoices.filter {
+            $0.number.localizedCaseInsensitiveContains(term) || $0.billToName.localizedCaseInsensitiveContains(term)
+        }
+    }
 
     @State private var showEditor = false
     @State private var openedInvoice: Invoice?
@@ -27,7 +36,7 @@ struct InvoiceListView: View {
                 emptyState
             } else {
                 List {
-                    ForEach(invoices) { invoice in
+                    ForEach(results) { invoice in
                         Button {
                             openedInvoice = invoice
                         } label: {
@@ -36,6 +45,12 @@ struct InvoiceListView: View {
                         .buttonStyle(.plain)
                     }
                 }
+            }
+        }
+        .searchable(text: $search, prompt: "Invoice number or billed name")
+        .overlay {
+            if !invoices.isEmpty && results.isEmpty {
+                ContentUnavailableView.search(text: search)
             }
         }
         .navigationTitle("Invoices")

@@ -14,7 +14,7 @@ struct CalendarView: View {
     @Query(sort: \Shift.date, order: .reverse) private var allShifts: [Shift]
     @State private var viewMode: CalendarViewMode = .month
     @State private var displayedDate: Date = Date()
-    @State private var selectedDate: Date?
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var activeSheet: CalendarSheet?
 
     private let calendar = Calendar.current
@@ -26,17 +26,7 @@ struct CalendarView: View {
         case .week:
             let start = weekStart
             let end = calendar.date(byAdding: .day, value: 6, to: start) ?? start
-            let fmt = DateFormatter()
-            fmt.dateFormat = "MMM d"
-            let startStr = fmt.string(from: start)
-            let endStr: String = {
-                let sameMonth = calendar.component(.month, from: start) == calendar.component(.month, from: end)
-                if sameMonth {
-                    fmt.dateFormat = "d"
-                }
-                return fmt.string(from: end)
-            }()
-            return "\(startStr) – \(endStr)"
+            return HomeFormat.range(start, end)
         }
     }
 
@@ -49,67 +39,48 @@ struct CalendarView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                // View mode toggle
-                Picker("View", selection: $viewMode) {
-                    ForEach(CalendarViewMode.allCases, id: \.self) { mode in
-                        Text(mode.rawValue).tag(mode)
+            ScrollView {
+                VStack(spacing: 16) {
+                    Picker("View", selection: $viewMode) {
+                        ForEach(CalendarViewMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                    .pickerStyle(.segmented)
 
-                // Navigation header
-                CalendarNavigationHeader(
-                    title: displayedTitle,
-                    onPrevious: {
-                        withAnimation {
-                            switch viewMode {
-                            case .month:
-                                displayedDate = calendar.date(byAdding: .month, value: -1, to: displayedDate) ?? displayedDate
-                            case .week:
-                                displayedDate = calendar.date(byAdding: .day, value: -7, to: displayedDate) ?? displayedDate
-                            }
-                        }
-                    },
-                    onNext: {
-                        withAnimation {
-                            switch viewMode {
-                            case .month:
-                                displayedDate = calendar.date(byAdding: .month, value: 1, to: displayedDate) ?? displayedDate
-                            case .week:
-                                displayedDate = calendar.date(byAdding: .day, value: 7, to: displayedDate) ?? displayedDate
+                    VStack(spacing: 4) {
+                        CalendarNavigationHeader(title: displayedTitle,
+                                                 onPrevious: { move(-1) },
+                                                 onNext: { move(1) })
+                        if typeSize.isAccessibilitySize {
+                            accessibleDays
+                        } else {
+                            WeekdayHeader()
+                            if viewMode == .month {
+                                monthGrid
+                            } else {
+                                weekContent
                             }
                         }
                     }
-                )
+                    .padding(.vertical, 8)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
 
-                // Weekday headers
-                WeekdayHeader()
-
-                Divider()
-
-                // Calendar grid
-                ScrollView {
-                    if viewMode == .month {
-                        monthGrid
-                    } else {
-                        weekContent
-                    }
-
-                    // Summary card
                     if !visibleShifts.isEmpty {
-                        CalendarSummaryCard(
-                            title: viewMode == .month ? "This Month" : "This Week",
-                            shifts: visibleShifts
-                        )
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 16)
+                        CalendarSummaryCard(title: displayedTitle, shifts: visibleShifts)
+                        if !typeSize.isAccessibilitySize {
+                            ForEach(occupiedDays, id: \.self) { date in
+                                WeekDayRow(date: date, shifts: shiftsOn(date: date)) {
+                                    handleDayTap(date)
+                                }
+                            }
+                        }
                     }
                 }
+                .frame(maxWidth: 680)
+                .padding(16)
             }
-            .navigationTitle("Calendar")
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("Schedule")
+            .settingsButton()
             .addShiftToolbarButton()
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -133,27 +104,53 @@ struct CalendarView: View {
         }
     }
 
+    private var occupiedDays: [Date] {
+        Set(visibleShifts.map { calendar.startOfDay(for: $0.date) }).sorted()
+    }
+
+    private func move(_ direction: Int) {
+        let unit: Calendar.Component = viewMode == .month ? .month : .weekOfYear
+        displayedDate = calendar.date(byAdding: unit, value: direction, to: displayedDate) ?? displayedDate
+    }
+
+    private var accessibleDays: some View {
+        LazyVStack(alignment: .leading) {
+            ForEach(viewMode == .month ? calendarDays.compactMap { $0 } : weekDays, id: \.self) { date in
+                Button { handleDayTap(date) } label: {
+                    VStack(alignment: .leading) {
+                        Text(date.formatted(date: .complete, time: .omitted))
+                        ForEach(shiftsOn(date: date)) { shift in
+                            Text(shift.site?.name ?? "Shift").foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                Divider()
+            }
+        }
+        .padding(.horizontal)
+    }
+
     // MARK: - Month Grid
 
     private var monthGrid: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 2) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 0) {
             ForEach(Array(calendarDays.enumerated()), id: \.offset) { _, date in
                 if let date = date {
                     CalendarDayCell(
                         date: date,
                         shifts: shiftsOn(date: date),
-                        isToday: calendar.isDateInToday(date),
-                        compact: true
+                        isToday: calendar.isDateInToday(date)
                     ) {
                         handleDayTap(date)
                     }
                 } else {
                     Color.clear
-                        .frame(height: 72)
+                        .frame(height: 52)
                 }
             }
         }
-        .padding(8)
+        .padding(.horizontal, 8)
     }
 
     // MARK: - Week Content
@@ -161,13 +158,12 @@ struct CalendarView: View {
     private var weekContent: some View {
         VStack(spacing: 0) {
             // Week day headers as a row of day cells
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 2) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 0) {
                 ForEach(weekDays, id: \.self) { date in
                     CalendarDayCell(
                         date: date,
                         shifts: shiftsOn(date: date),
-                        isToday: calendar.isDateInToday(date),
-                        compact: false
+                        isToday: calendar.isDateInToday(date)
                     ) {
                         handleDayTap(date)
                     }
@@ -175,16 +171,6 @@ struct CalendarView: View {
             }
             .padding(8)
 
-            // Day-by-day detail list below the grid
-            ForEach(weekDays, id: \.self) { date in
-                let dayShifts = shiftsOn(date: date)
-                if !dayShifts.isEmpty {
-                    WeekDayRow(date: date, shifts: dayShifts) {
-                        handleDayTap(date)
-                    }
-                }
-            }
-            .padding(.horizontal, 16)
         }
     }
 
@@ -260,7 +246,8 @@ struct CalendarNavigationHeader: View {
     var body: some View {
         HStack {
             Button(action: onPrevious) {
-                Image(systemName: "chevron.left")
+                Image(systemName: "chevron.backward")
+                    .accessibilityLabel("Previous period")
                     .font(.title3.bold())
                     .frame(width: 44, height: 44)
             }
@@ -273,7 +260,8 @@ struct CalendarNavigationHeader: View {
             Spacer()
 
             Button(action: onNext) {
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
+                    .accessibilityLabel("Next period")
                     .font(.title3.bold())
                     .frame(width: 44, height: 44)
             }
@@ -286,93 +274,59 @@ struct CalendarNavigationHeader: View {
 // MARK: - Weekday Header
 
 struct WeekdayHeader: View {
-    private let days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(days, id: \.self) { day in
-                Text(day)
+        let calendar = Calendar.current
+        HStack(spacing: 0) {
+            ForEach(0..<7, id: \.self) { index in
+                Text(calendar.veryShortStandaloneWeekdaySymbols[(calendar.firstWeekday - 1 + index) % 7])
                     .font(.caption.bold())
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
             }
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background(Color.secondary.opacity(0.05))
+        .accessibilityHidden(true)
     }
 }
-
-// MARK: - Calendar Day Cell
 
 struct CalendarDayCell: View {
     let date: Date
     let shifts: [Shift]
     let isToday: Bool
-    let compact: Bool
     let onTapDay: () -> Void
-
-    private let calendar = Calendar.current
-
-    private var cellHeight: CGFloat { compact ? 82 : 118 }
-    private var dayFont: Font { .system(size: compact ? 20 : 24, weight: .bold, design: .rounded) }
-    private var dayCircleSize: CGFloat { compact ? 34 : 38 }
-    private var shiftFont: Font { compact ? .system(size: 9, weight: .bold) : .system(size: 10, weight: .bold) }
-    private var badgeFont: Font { compact ? .system(size: 7, weight: .black) : .system(size: 8, weight: .black) }
-    private var emblemFont: Font { compact ? .system(size: 8) : .system(size: 10) }
 
     var body: some View {
         Button(action: onTapDay) {
             VStack(spacing: 3) {
-                // Day number
-                Text(calendar.component(.day, from: date).description)
-                    .font(dayFont)
+                Text(date.formatted(.dateTime.day()))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.55)
-                    .dynamicTypeSize(.xSmall ... .accessibility1)
-                    .foregroundStyle(isToday ? .white : .primary)
-                    .frame(width: dayCircleSize, height: dayCircleSize)
-                    .background(isToday ? Color.accent : Color.clear, in: Circle())
-
-                // Shift chips
-                ForEach(shifts.prefix(compact ? 2 : 4)) { shift in
-                    HStack(spacing: 2) {
-                        Text(shift.site?.initials ?? "?")
-                            .font(shiftFont)
-                            .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .font(.body.weight(isToday ? .bold : .regular))
+                    .foregroundStyle(isToday ? Color.white : Color.primary)
+                    .frame(minWidth: 34, minHeight: 34)
+                    .background(isToday ? Color.indigo : Color.clear, in: Circle())
+                HStack(spacing: 3) {
+                    ForEach(shifts.prefix(3)) { shift in
                         if shift.isOnCall {
-                            Text("OC")
-                                .font(badgeFont)
-                        }
-                        if shift.hasStreakBonus {
-                            Text("🎯")
-                                .font(emblemFont)
+                            Image(systemName: "phone.fill").font(.caption2).foregroundStyle(.orange)
+                        } else {
+                            Circle().fill(Color.accent).frame(width: 6, height: 6)
                         }
                     }
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 2)
-                    .frame(maxWidth: .infinity)
-                    .background((shift.isOnCall ? Color.blue : Color.accent).opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
-                    .foregroundStyle(shift.isOnCall ? Color.blue : Color.accent)
                 }
-
-                if shifts.count > (compact ? 2 : 4) {
-                    Text("+\(shifts.count - (compact ? 2 : 4))")
-                        .font(.system(size: 9))
-                        .foregroundStyle(.secondary)
-                }
+                .frame(height: 6)
             }
-            .padding(.vertical, 4)
-            .frame(height: cellHeight, alignment: .top)
-            .frame(maxWidth: .infinity)
-            .background(shifts.isEmpty ? Color.clear : Color.accent.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .contentShape(Rectangle())
+        .accessibilityLabel(date.formatted(date: .complete, time: .omitted))
+        .accessibilityValue(shifts.map { ($0.site?.name ?? "Shift") + ($0.isOnCall ? ", on call" : "") }.joined(separator: ", "))
+        .accessibilityHint(shifts.isEmpty ? "Add a shift" : "Review shifts")
     }
 }
 
-// MARK: - Week Day Row
+// MARK: - Week Day Row// MARK: - Week Day Row
 
 struct WeekDayRow: View {
     let date: Date
@@ -527,52 +481,27 @@ struct CalendarSummaryCard: View {
     var streakCount: Int { shifts.filter { $0.hasStreakBonus }.count }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title)
-                .font(.headline)
-
-            HStack {
-                StatPill(label: "\(shifts.count) shifts", icon: "calendar")
-                Spacer()
-                StatPill(label: totalPay.formatted(.currency(code: "USD")), icon: "dollarsign", highlight: true)
-            }
-
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.subheadline).foregroundStyle(.secondary)
+            Text(HomeFormat.dollars(totalPay))
+                .font(.title.bold().monospacedDigit())
+            Text("\(shifts.count) \(shifts.count == 1 ? "shift" : "shifts")")
+                .foregroundStyle(.secondary)
             if totalBonuses > 0 {
-                HStack {
-                    StatPill(label: "Base: \(totalBase.formatted(.currency(code: "USD")))", icon: "banknote")
-                    Spacer()
-                    StatPill(label: "Bonuses: \(totalBonuses.formatted(.currency(code: "USD")))", icon: "star")
-                }
+                Divider()
+                LabeledContent("Base", value: HomeFormat.dollars(totalBase))
+                LabeledContent("Bonuses", value: HomeFormat.dollars(totalBonuses))
             }
-
-            if onCallCount > 0 || streakCount > 0 {
-                HStack {
-                    if onCallCount > 0 {
-                        StatPill(label: "\(onCallCount) on-call", icon: "phone.badge.clock")
-                    }
-                    Spacer()
-                    if streakCount > 0 {
-                        StatPill(label: "\(streakCount) streak", icon: "target")
-                    }
-                }
+            if onCallCount > 0 {
+                Label("\(onCallCount) on call", systemImage: "phone.badge.clock")
+            }
+            if streakCount > 0 {
+                Label("\(streakCount) with streak bonus", systemImage: "target")
             }
         }
-        .padding(16)
-        .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
-    }
-}
-
-struct StatPill: View {
-    let label: String
-    let icon: String
-    var highlight: Bool = false
-
-    var body: some View {
-        Label(label, systemImage: icon)
-            .font(.footnote.bold())
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(highlight ? Color.accent.opacity(0.15) : Color.secondary.opacity(0.1), in: Capsule())
-            .foregroundStyle(highlight ? Color.accent : .primary)
+        .font(.subheadline)
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
     }
 }

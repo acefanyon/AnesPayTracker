@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import Charts
 
 // MARK: - Home View
 
@@ -17,9 +18,19 @@ struct HomeView: View {
     @State private var selectedShift: Shift?
     @State private var employerToSetUp: Employer?
 
-    private var recentShifts: [Shift] {
-        let endOfToday = Calendar.current.endOfDay(for: Date())
-        return Array(allShifts.filter { $0.date <= endOfToday }.prefix(5))
+    private var today: [Shift] {
+        allShifts.filter { Calendar.current.isDateInToday($0.date) }
+    }
+
+    private var trackerShift: Shift? {
+        if let running = CaseTracker.runningShift(in: caseTimeSites) { return running }
+        guard caseTimeSites.count == 1, let site = caseTimeSites.first else { return nil }
+        return CaseTracker.todaysShift(at: site)
+    }
+
+    private var upcoming: [Shift] {
+        let end = Calendar.current.endOfDay(for: Date())
+        return Array(allShifts.reversed().lazy.filter { $0.date > end }.prefix(3))
     }
 
     private var employersWithStreaks: [Employer] {
@@ -33,15 +44,28 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 18) {
+                    WeeklyEarnings(shifts: allShifts)
+
                     // The summary below only reads data; this card is the
                     // one control on Home that records anything.
                     if !caseTimeSites.isEmpty {
                         CaseTrackerCard(sites: caseTimeSites, onOpenShift: { selectedShift = $0 })
                     }
 
+                    let trackedID = trackerShift?.id
+                    let entries = today.filter { $0.id != trackedID }
+                    if !entries.isEmpty {
+                        ShiftListCard(title: "Today’s shifts", shifts: entries) { selectedShift = $0 }
+                    }
+
                     // Invoices due or unpaid; empty when there's nothing to do.
                     InvoiceHomeCards()
+
+                    let next = upcoming
+                    if !next.isEmpty {
+                        ShiftListCard(title: "Up next", shifts: next) { selectedShift = $0 }
+                    }
 
                     ForEach(employers) { employer in
                         EmployerPayOverview(
@@ -75,22 +99,13 @@ struct HomeView: View {
                         }
                     }
 
-                    if recentShifts.isEmpty {
-                        EmptyStateView(
-                            icon: "calendar.badge.plus",
-                            title: "No shifts yet",
-                            message: "Tap + to log your first shift."
-                        )
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 24)
-                    } else {
-                        RecentShiftsCard(shifts: recentShifts) { selectedShift = $0 }
-                    }
                 }
+                .frame(maxWidth: 680)
                 .padding(16)
-                .padding(.bottom, 24)
             }
-            .navigationTitle("Home")
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("Today")
+            .settingsButton()
             .addShiftToolbarButton()
             .sheet(item: $selectedShift) { shift in
                 ShiftDetailView(shift: shift)
@@ -99,6 +114,83 @@ struct HomeView: View {
                 EmployerSetupWizard(mode: .edit, sourceEmployer: employer)
             }
         }
+    }
+}
+
+/// Shift pay only. Invoice fees belong to the service-date report.
+private struct WeeklyEarnings: View {
+    let shifts: [Shift]
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private struct Day: Identifiable {
+        let id: Date
+        let amount: Decimal
+    }
+
+    private var week: [Day] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let dates = (-6...0).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        guard let first = dates.first else { return [] }
+        var totals: [Date: Decimal] = [:]
+        for shift in shifts {
+            if shift.date < first { break } // Query is newest first.
+            totals[calendar.startOfDay(for: shift.date), default: 0] += shift.totalPay
+        }
+        return dates.map { Day(id: $0, amount: totals[$0] ?? 0) }
+    }
+
+    var body: some View {
+        let days = week
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+        VStack(alignment: .leading, spacing: 10) {
+            Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+                .font(.subheadline.weight(.medium))
+            Text(HomeFormat.dollars(days.last?.amount ?? 0))
+                .font(.largeTitle.bold().monospacedDigit())
+                .contentTransition(.numericText())
+                .privacySensitive()
+            Text("Today’s shift pay").font(.subheadline)
+            Divider().overlay(.white.opacity(0.3)).padding(.vertical, 4)
+            layout {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Last 7 days").font(.footnote)
+                    Text(HomeFormat.dollars(days.reduce(0) { $0 + $1.amount }))
+                        .font(.headline.monospacedDigit()).privacySensitive()
+                }
+                if !typeSize.isAccessibilitySize { Spacer() }
+                Chart(days) { day in
+                    BarMark(x: .value("Day", day.id, unit: .day),
+                            y: .value("Shift pay", NSDecimalNumber(decimal: day.amount).doubleValue))
+                        .foregroundStyle(day.id == days.last?.id ? Color.white : Color.mint)
+                        .cornerRadius(4)
+                        .accessibilityLabel(HomeFormat.weekdayDate(day.id))
+                        .accessibilityValue(HomeFormat.dollars(day.amount))
+                }
+                .chartXAxis {
+                    AxisMarks(values: days.map(\.id)) { value in
+                        AxisValueLabel(centered: true) {
+                            if let date = value.as(Date.self) {
+                                Text(date.formatted(.dateTime.weekday(.narrow)))
+                                    .font(.caption2)
+                                    .foregroundStyle(.white)
+                            }
+                        }
+                    }
+                }
+                .chartYAxis(.hidden)
+                .frame(maxWidth: 152)
+                .frame(height: 62)
+                .privacySensitive()
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(LinearGradient(colors: [Color(red: 0.045, green: 0.13, blue: 0.24),
+                                             Color(red: 0.02, green: 0.36, blue: 0.39)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 }
 
@@ -180,47 +272,24 @@ struct CurrentWorkPeriodCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("This work period · \(HomeFormat.range(bounds.start, bounds.end))")
-                .font(.footnote.bold())
-                .textCase(.uppercase)
-                .foregroundStyle(.white.opacity(0.8))
-
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Work period · \(HomeFormat.range(bounds.start, bounds.end))")
+                .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
             Text(HomeFormat.dollars(earnedSoFar))
-                .font(.system(size: 36, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-                .contentTransition(.numericText())
-
-            Text(summaryText)
-                .font(.footnote)
-                .foregroundStyle(.white.opacity(0.9))
-
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.25))
-                    Capsule()
-                        .fill(.white)
-                        .frame(width: geo.size.width * CGFloat(dayProgress.current) / CGFloat(dayProgress.total))
-                }
+                .font(.title.bold().monospacedDigit())
+            Text(summaryText).font(.subheadline)
+            ProgressView(value: Double(dayProgress.current), total: Double(dayProgress.total))
+                .padding(.vertical, 4)
+                .accessibilityHidden(true)
+            Text("Day \(dayProgress.current) of \(dayProgress.total)")
+            if showsPaycheckDate {
+                Text("Payday · \(HomeFormat.weekdayDate(paycheckDate))")
             }
-            .frame(height: 5)
-            .padding(.top, 8)
-            .accessibilityHidden(true)
-
-            HStack {
-                Text("Day \(dayProgress.current) of \(dayProgress.total)")
-                Spacer()
-                if showsPaycheckDate {
-                    Text("Paid \(HomeFormat.weekdayDate(paycheckDate))")
-                }
-            }
-            .font(.caption)
-            .foregroundStyle(.white.opacity(0.9))
-            .padding(.top, 2)
         }
+        .font(.footnote)
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accent, in: RoundedRectangle(cornerRadius: 16))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
         .accessibilityElement(children: .combine)
     }
 
@@ -296,7 +365,7 @@ struct NextPaycheckCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
         .accessibilityElement(children: .combine)
     }
 
@@ -371,19 +440,20 @@ struct HomeStreakCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
     }
 }
 
 // MARK: - Recent Shifts
 
-struct RecentShiftsCard: View {
+struct ShiftListCard: View {
+    let title: String
     let shifts: [Shift]
     let onSelect: (Shift) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Recent shifts")
+            Text(title)
                 .font(.headline)
 
             VStack(spacing: 0) {
@@ -419,7 +489,7 @@ struct RecentShiftsCard: View {
                     }
                 }
             }
-            .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
         }
     }
 

@@ -18,12 +18,17 @@ PROJECT = (ROOT / "AnesPayTracker.xcodeproj" / "project.pbxproj").read_text()
 tab_view = CONTENT.split("TabView(selection: $selectedTab)")[1].split(".overlay(")[0]
 tab_tags = re.findall(r"\.tag\(AppTab\.(\w+)\)", tab_view)
 
+periods = (ROOT / "AnesPayTracker/Views/Review/PayPeriodView.swift").read_text()
+reports = (ROOT / "AnesPayTracker/Views/Report/ReportView.swift").read_text()
 checks = {
-    "Home should be the first tab": tab_tags[:1] == ["home"] and "HomeView()" in tab_view,
-    "The app should open on Home": "@State private var selectedTab: AppTab = .home" in CONTENT,
-    "Tab bar should have at most 5 tabs (more pushes tabs into a 'More' menu)": len(tab_tags) <= 5,
+    "The period picker names the employer being shown": 'Picker("Employer"' in periods and 'get: { selectedEmployer ?? employers.first }' in periods and 'FilterChip(' not in periods,
+    "Changing report employer clears any hidden site": "onChange(of: selectedEmployer) { _, _ in selectedSite = nil }" in reports,
+    "Today, Schedule and Admin are the only tabs": tab_tags == ["today", "schedule", "admin"] and "HomeView()" in tab_view,
+    "The app should open on Home": "@State private var selectedTab: AppTab = .today" in CONTENT,
+    "Admin routes and settings": all(token in CONTENT for token in ("PayPeriodView()", "ReportView(reportMode: mode)", "SettingsView()", "gearshape")),
+    "Today chart sums saved shift totals": "default: 0] += shift.totalPay" in HOME and "(-6...0)" in HOME,
     "Streak details should be reachable from Home": "StreakStatusContent()" in HOME,
-    "StreakStatusView should still wrap the shared streak content": "StreakStatusContent()" in STREAKS,
+    "Streak details share the Today stack": "struct StreakStatusContent" in STREAKS and "struct StreakStatusView" not in STREAKS,
     "Next paycheck should use the same engine rows as the Paycheck Estimator": "StreakEngine.paycheckAggregationRows(for:" in HOME,
     "Work period and payday should come from the engine": (
         "StreakEngine.payPeriodBounds(containing:" in HOME and "StreakEngine.paycheckDate(for:" in HOME
@@ -45,8 +50,7 @@ checks = {
         for path in [
             "Views/Home/HomeView.swift",
             "Views/Review/CalendarView.swift",
-            "Views/Review/PayPeriodView.swift",
-            "Views/Report/ReportView.swift",
+
         ]
     ),
     "The work-period card should only show real (anchored or monthly) pay periods": (

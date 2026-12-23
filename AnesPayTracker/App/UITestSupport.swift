@@ -31,6 +31,12 @@ enum UITestSupport {
     }
 
     static func makeContainer(schema: Schema) throws -> ModelContainer {
+        if ProcessInfo.processInfo.arguments.contains("presentation") {
+            let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+            let container = try ModelContainer(for: schema, configurations: [config])
+            seedInvoiceScenario(into: container.mainContext)
+            return container
+        }
         let fileManager = FileManager.default
         let fresh = !keepsStore
         if fresh {
@@ -138,6 +144,14 @@ enum UITestSupport {
         context.insert(recovery)
         for shift in [longDay, lightDay, invoicedDay, dayShift] { context.insert(shift) }
 
+        if ProcessInfo.processInfo.arguments.contains("presentation") {
+            caseGroup.invoiceCadence = nil
+            for offset in [-6, -3, -1, 0, 2, 5] {
+                context.insert(caseShift(on: day(offset, from: today),
+                                         [(6, 0, 9, 15), (9, 45, 12 - offset % 3, 30)],
+                                         recoveryFee: offset == -1))
+            }
+        }
         let issuedOn = day(-12, from: periodEnd)
         let snapshot = InvoiceSnapshot(
             senderName: "Sample Physician, MD",

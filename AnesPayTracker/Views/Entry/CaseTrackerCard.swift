@@ -131,12 +131,10 @@ struct CaseTrackerCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Case tracker")
-                    .font(.footnote.bold())
-                    .textCase(.uppercase)
-                    .foregroundStyle(.secondary)
+                Label("Cases", systemImage: "waveform.path.ecg")
+                    .font(.headline)
                 Spacer()
-                sitePicker
+                sitePicker.frame(minHeight: 44)
             }
 
             if let shift = runningShift, let running = shift.runningCase {
@@ -151,6 +149,7 @@ struct CaseTrackerCard: View {
                         .padding(.vertical, 8)
                 }
                 .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
             }
 
             if let shift = activeShift {
@@ -169,6 +168,7 @@ struct CaseTrackerCard: View {
                             .font(.caption)
                             .foregroundStyle(.tertiary)
                     }
+                    .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -177,7 +177,7 @@ struct CaseTrackerCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
         .alert(
             "Couldn't save",
             isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
@@ -241,6 +241,7 @@ struct CaseTrackerCard: View {
                     .padding(.vertical, 8)
             }
             .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
         } else {
             Button {
                 perform { try CaseTracker.stopRunningCase(on: shift, in: modelContext) }
@@ -251,6 +252,7 @@ struct CaseTrackerCard: View {
                     .padding(.vertical, 8)
             }
             .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
             .tint(.red)
         }
     }
