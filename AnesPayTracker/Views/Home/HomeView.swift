@@ -158,30 +158,40 @@ private struct WeeklyEarnings: View {
                     Text(HomeFormat.dollars(days.reduce(0) { $0 + $1.amount }))
                         .font(.headline.monospacedDigit()).privacySensitive()
                 }
-                if !typeSize.isAccessibilitySize { Spacer() }
-                Chart(days) { day in
-                    BarMark(x: .value("Day", day.id, unit: .day),
-                            y: .value("Shift pay", NSDecimalNumber(decimal: day.amount).doubleValue))
-                        .foregroundStyle(day.id == days.last?.id ? Color.white : Color.mint)
-                        .cornerRadius(4)
-                        .accessibilityLabel(HomeFormat.weekdayDate(day.id))
-                        .accessibilityValue(HomeFormat.dollars(day.amount))
-                }
-                .chartXAxis {
-                    AxisMarks(values: days.map(\.id)) { value in
-                        AxisValueLabel(centered: true) {
-                            if let date = value.as(Date.self) {
-                                Text(date.formatted(.dateTime.weekday(.narrow)))
-                                    .font(.caption2)
-                                    .foregroundStyle(.white)
-                            }
+                if typeSize.isAccessibilitySize {
+                    DisclosureGroup("Daily pay") {
+                        ForEach(days) { day in
+                            LabeledContent(HomeFormat.weekdayDate(day.id), value: HomeFormat.dollars(day.amount))
                         }
                     }
+                    .tint(.white)
+                    .privacySensitive()
+                } else {
+                    Spacer()
+                    VStack(spacing: 4) {
+                        Chart(days) { day in
+                            BarMark(x: .value("Day", day.id, unit: .day),
+                                    y: .value("Shift pay", NSDecimalNumber(decimal: day.amount).doubleValue))
+                                .foregroundStyle(day.id == days.last?.id ? Color.white : Color.mint)
+                                .cornerRadius(4)
+                                .accessibilityLabel(HomeFormat.weekdayDate(day.id))
+                                .accessibilityValue(HomeFormat.dollars(day.amount))
+                        }
+                        .chartXAxis(.hidden)
+                        .chartYAxis(.hidden)
+                        .frame(height: 46)
+                        HStack(spacing: 0) {
+                            ForEach(days) { day in
+                                Text(day.id.formatted(.dateTime.weekday(.narrow)))
+                                    .font(.caption2)
+                                    .frame(maxWidth: .infinity)
+                            }
+                        }
+                        .accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: 152)
+                    .privacySensitive()
                 }
-                .chartYAxis(.hidden)
-                .frame(maxWidth: 152)
-                .frame(height: 62)
-                .privacySensitive()
             }
         }
         .foregroundStyle(.white)

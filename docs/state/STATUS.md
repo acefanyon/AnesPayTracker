@@ -9,6 +9,7 @@ Last updated: 2026-12-23
 - Schedule replaces Calendar. Tap any open day to log a shift or a worked day to inspect it. At accessibility text sizes, use the date list instead of a seven-column grid.
 - Admin opens invoices, pay periods and the three reports directly. The gear on each tab opens Settings. Older QA instructions referring to Home, Calendar, Report or the Settings tab use these new paths.
 - To demo, choose Presentation in Xcode, select an iPhone simulator and Run. This Debug scheme creates fictional shifts and an invoice in memory on each launch. Use the standard AnesPayTracker scheme for persistence testing. Preferences still belong to the installed app, so use a simulator, not a tester’s phone.
+- The first complete local pass on iPhone 17 Pro (iOS 26.5) passed all six UI tests. Screenshot review found a clipped weekday axis and awkward wrapping in the largest size. The follow-up replaces the chart at accessibility sizes with expandable daily amounts, gives the period heading its own line and forces dark appearance for that test.
 - Review before release: check VoiceOver navigation, dark appearance, the largest Dynamic Type sizes and PDFs. The older App Store screenshots predate this design.
 
 ## 2026-12-23 update (contract guarantees and invoice fees)

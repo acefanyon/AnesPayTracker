@@ -18,6 +18,9 @@ struct ContentView: View {
                 mainContent
             }
         }
+        #if DEBUG
+        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-PreviewDark") ? .dark : nil)
+        #endif
         .sheet(isPresented: $showSetupWizard) {
             EmployerSetupWizard()
         }

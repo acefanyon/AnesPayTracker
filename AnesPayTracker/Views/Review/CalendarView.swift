@@ -239,11 +239,21 @@ private enum CalendarSheet: Identifiable {
 // MARK: - Calendar Navigation Header
 
 struct CalendarNavigationHeader: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: String
     let onPrevious: () -> Void
     let onNext: () -> Void
 
     var body: some View {
+        VStack {
+            if typeSize.isAccessibilitySize {
+                Text(title).font(.headline).multilineTextAlignment(.center)
+            }
+            controls
+        }
+    }
+
+    private var controls: some View {
         HStack {
             Button(action: onPrevious) {
                 Image(systemName: "chevron.backward")
@@ -254,8 +264,9 @@ struct CalendarNavigationHeader: View {
 
             Spacer()
 
-            Text(title)
-                .font(.title2.bold())
+            if !typeSize.isAccessibilitySize {
+                Text(title).font(.title2.bold())
+            }
 
             Spacer()
 

@@ -14,7 +14,7 @@ extension XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-UITestScenario", presentation ? "presentation" : "invoices"] + (keepStore ? ["-UITestKeepStore", "YES"] : [])
         if largeText {
-            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-UIUserInterfaceStyle", "Dark"]
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-PreviewDark"]
         }
         app.launch()
         return app
