@@ -28,7 +28,13 @@ struct AnesPayTrackerApp: App {
         }
         #endif
 
-        StoreSafety.backUpStoreIfNeeded()
+        do {
+            try StoreSafety.backUpStoreIfNeeded()
+        } catch {
+            modelContainer = nil
+            startupError = "Couldn’t back up your data before updating. The database was left unopened. Check available storage and reopen AnesPay. " + error.localizedDescription
+            return
+        }
         do {
             let container = try Self.makeContainer()
             modelContainer = container
@@ -98,42 +104,46 @@ enum StoreSafety {
     private static let backupFolderPrefix = "before-build-"
     private static let backupsToKeep = 3
 
-    static var backupsDirectory: URL {
-        URL.applicationSupportDirectory.appendingPathComponent("StoreBackups", isDirectory: true)
-    }
-
     /// Copies the store files aside once per app build, before the store is
     /// opened (and possibly migrated) by that build. Must run before any
     /// ModelContainer opens the store, so the copy is a consistent snapshot.
-    static func backUpStoreIfNeeded() {
-        let fm = FileManager.default
-        let support = URL.applicationSupportDirectory
-        guard fm.fileExists(atPath: support.appendingPathComponent("default.store").path) else { return }
-
+    static func backUpStoreIfNeeded() throws {
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
+        try snapshot(support: .applicationSupportDirectory, build: build)
+    }
+
+    static func snapshot(support: URL, build: String) throws {
+        let fm = FileManager.default
+        let backupsDirectory = support.appendingPathComponent("StoreBackups", isDirectory: true)
+        // Only a genuinely absent database is a new install. Propagate read failures.
+        do {
+            _ = try fm.attributesOfItem(atPath: support.appendingPathComponent("default.store").path)
+        } catch CocoaError.fileReadNoSuchFile {
+            return
+        }
+
         let destination = backupsDirectory.appendingPathComponent(backupFolderPrefix + build, isDirectory: true)
-        guard !fm.fileExists(atPath: destination.path) else { return }
+        if fm.fileExists(atPath: destination.appendingPathComponent("default.store").path) { return }
 
         // Copy into a staging folder first so a half-finished copy is never
         // mistaken for a complete backup.
         let staging = backupsDirectory.appendingPathComponent(".in-progress-\(UUID().uuidString)", isDirectory: true)
         do {
             try fm.createDirectory(at: staging, withIntermediateDirectories: true)
-            for name in storeFileNames {
+            let present = try fm.contentsOfDirectory(atPath: support.path)
+            for name in storeFileNames where name == "default.store" || present.contains(name) {
                 let source = support.appendingPathComponent(name)
-                if fm.fileExists(atPath: source.path) {
-                    try fm.copyItem(at: source, to: staging.appendingPathComponent(name))
-                }
+                try fm.copyItem(at: source, to: staging.appendingPathComponent(name))
             }
             try fm.moveItem(at: staging, to: destination)
         } catch {
             try? fm.removeItem(at: staging)
-            return
+            throw error
         }
-        pruneOldBackups()
+        pruneOldBackups(in: backupsDirectory)
     }
 
-    private static func pruneOldBackups() {
+    private static func pruneOldBackups(in backupsDirectory: URL) {
         let fm = FileManager.default
         guard let entries = try? fm.contentsOfDirectory(
             at: backupsDirectory,

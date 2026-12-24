@@ -10,6 +10,12 @@ backup_call = APP.find("StoreSafety.backUpStoreIfNeeded()")
 open_call = APP.find("try Self.makeContainer()")
 
 checks = {
+    "If the snapshot fails, launch must return before opening the database": (
+        'try StoreSafety.backUpStoreIfNeeded()' in APP
+        and 'catch {' in APP[backup_call:open_call]
+        and 'return' in APP[backup_call:open_call]
+        and 'throw error' in APP.split('enum StoreSafety {')[1]
+    ),
     "Sample data should only be inserted in DEBUG builds, never TestFlight/release": (
         "#if DEBUG" in APP
         and "SeedData.insertIfNeeded(into: container.mainContext)" in APP
