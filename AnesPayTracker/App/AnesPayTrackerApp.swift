@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UserNotifications
 
 @main
 struct AnesPayTrackerApp: App {
@@ -11,6 +12,7 @@ struct AnesPayTrackerApp: App {
     let startupError: String?
 
     init() {
+        UNUserNotificationCenter.current().delegate = CaseNotificationDelegate.shared
         #if DEBUG
         // Automated UI tests only: a separate made-up store. Never reached in
         // TestFlight/App Store builds, and never opens the real store.

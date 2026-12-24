@@ -253,3 +253,10 @@ Use a made-up employer, $400/hour case-time site, 5-hour minimum and conditional
 
 1. **Editing a saved shift repriced it to the site's current rate.** `AddShiftView` sets `shift.baseAmount = site.baseAmount` on every save, including edits. After a site's rate changes in Settings, editing any old shift — even just its notes — silently changes its pay. This violated the history-safety rule in `AGENTS.md`. **Fixed:** an edited shift keeps its own `baseAmount` unless it moves to another site or the site's pay unit changes; the edit screen says which rate applies, and rate changes are recorded in edit history.
 2. **Employers without paycheck anchors got guessed pay periods shown as fact.** The biweekly and custom fallbacks count from January 1 of each year, so the dates are almost always off and a period spanning New Year's splits in two. **Fixed:** `Employer.hasReliablePayPeriods` (monthly, or a known period end date) gates Home's work-period card; Pay Periods labels guessed dates as estimated; setup warns clearly when the anchors are off. The fallback math itself is unchanged, so existing data and reports are not affected.
+
+## C16 — Running case feedback
+
+- On a physical iPhone, start a case on Today. Confirm a success haptic, a top row with the case number and ticking elapsed time, and a Live Activity on the Lock Screen and supported Dynamic Island. Check that neither pay nor site details appear. Tap the row from Schedule or Admin to return to Today.
+- Allow notifications. Check a foreground chime at 15 minutes and a locked-screen reminder at 30 minutes. Reopen between alerts and confirm the cadence stays anchored to the start. Stop, then verify the Live Activity and pending reminders clear. Repeat with a manually entered stop time or a deleted shift. Invoice reminders must remain.
+- Deny notifications and start again. Confirm the timer still runs, the app offers a Settings link and the shift can still be stopped. Check with Live Activities disabled too.
+- A draft started in Add Shift gets haptic feedback immediately. System tracking begins when the shift is saved. Canceling an unsaved draft must not schedule reminders.

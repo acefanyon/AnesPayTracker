@@ -63,6 +63,7 @@ struct CasesEntry: View {
                 if isToday && !hasRunningCase {
                     Button {
                         startCaseNow()
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
                     } label: {
                         Label("Start Now", systemImage: "play.circle.fill")
                     }

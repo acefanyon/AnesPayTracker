@@ -41,6 +41,11 @@
 		B032 /* Views/Invoices/InvoiceSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A032 /* Views/Invoices/InvoiceSettingsView.swift */; };
 		B033 /* Views/Invoices/InvoiceHomeCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = A033 /* Views/Invoices/InvoiceHomeCards.swift */; };
 		B034 /* App/UITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A034 /* App/UITestSupport.swift */; };
+		B035 /* CaseAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A035 /* CaseAttributes.swift */; };
+		B036 /* CaseAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A035 /* CaseAttributes.swift */; };
+		B037 /* CaseWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A036 /* CaseWidget.swift */; };
+		B038 /* CaseLive.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = PROD3 /* CaseLive.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B039 /* App/CaseAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A038 /* App/CaseAlerts.swift */; };
 		V001 /* InvoiceRemindersUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = U001 /* InvoiceRemindersUITests.swift */; };
 		V002 /* UITestHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = U002 /* UITestHelpers.swift */; };
 /* End PBXBuildFile section */
@@ -53,7 +58,28 @@
 			remoteGlobalIDString = TARGET1;
 			remoteInfo = AnesPayTracker;
 		};
+		PROXY02 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = PROJECT /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = TARGET3;
+			remoteInfo = CaseLive;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		EMBED /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B038 /* CaseLive.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A001 /* App/AnesPayTrackerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/AnesPayTrackerApp.swift; sourceTree = "<group>"; };
@@ -90,8 +116,14 @@
 		A032 /* Views/Invoices/InvoiceSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Invoices/InvoiceSettingsView.swift; sourceTree = "<group>"; };
 		A033 /* Views/Invoices/InvoiceHomeCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Invoices/InvoiceHomeCards.swift; sourceTree = "<group>"; };
 		A034 /* App/UITestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/UITestSupport.swift; sourceTree = "<group>"; };
+		A035 /* CaseAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaseAttributes.swift; sourceTree = "<group>"; };
+		A036 /* CaseWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaseWidget.swift; sourceTree = "<group>"; };
+		A037 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A038 /* App/CaseAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/CaseAlerts.swift; sourceTree = "<group>"; };
+		A039 /* App/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = App/Info.plist; sourceTree = "<group>"; };
 		PROD1 /* AnesPayTracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AnesPayTracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		PROD2 /* AnesPayTrackerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AnesPayTrackerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		PROD3 /* CaseLive.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CaseLive.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		U001 /* InvoiceRemindersUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvoiceRemindersUITests.swift; sourceTree = "<group>"; };
 		U002 /* UITestHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestHelpers.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -120,6 +152,8 @@
 				A001 /* App/AnesPayTrackerApp.swift */,
 				A002 /* App/ContentView.swift */,
 				A003 /* App/Theme.swift */,
+				A038 /* App/CaseAlerts.swift */,
+				A039 /* App/Info.plist */,
 				A034 /* App/UITestSupport.swift */,
 			);
 			name = App;
@@ -135,6 +169,16 @@
 				A018 /* Assets.xcassets */,
 			);
 			path = AnesPayTracker;
+			sourceTree = "<group>";
+		};
+		CASEGRP /* CaseLive */ = {
+			isa = PBXGroup;
+			children = (
+				A035 /* CaseAttributes.swift */,
+				A036 /* CaseWidget.swift */,
+				A037 /* Info.plist */,
+			);
+			path = CaseLive;
 			sourceTree = "<group>";
 		};
 		COMPONENTSGRP /* Components */ = {
@@ -203,6 +247,7 @@
 			isa = PBXGroup;
 			children = (
 				PROD1 /* AnesPayTracker.app */,
+				PROD3 /* CaseLive.appex */,
 				PROD2 /* AnesPayTrackerUITests.xctest */,
 			);
 			name = Products;
@@ -233,6 +278,7 @@
 			isa = PBXGroup;
 			children = (
 				APPGRP /* AnesPayTracker */,
+				CASEGRP /* CaseLive */,
 				UITESTGRP /* AnesPayTrackerUITests */,
 				PRODGRP /* Products */,
 			);
@@ -287,11 +333,13 @@
 			buildPhases = (
 				SRC01 /* Sources */,
 				FW01 /* Frameworks */,
+				EMBED /* Embed App Extensions */,
 				RES01 /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				DEP02 /* PBXTargetDependency */,
 			);
 			name = AnesPayTracker;
 			productName = AnesPayTracker;
@@ -315,6 +363,19 @@
 			productName = AnesPayTrackerUITests;
 			productReference = PROD2 /* AnesPayTrackerUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		TARGET3 /* CaseLive */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = WIDGETLIST /* Build configuration list for PBXNativeTarget "CaseLive" */;
+			buildPhases = (
+				SRC03 /* Sources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = CaseLive;
+			productName = CaseLive;
+			productReference = PROD3 /* CaseLive.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -350,6 +411,7 @@
 			targets = (
 				TARGET1 /* AnesPayTracker */,
 				TARGET2 /* AnesPayTrackerUITests */,
+				TARGET3 /* CaseLive */,
 			);
 		};
 /* End PBXProject section */
@@ -405,6 +467,8 @@
 				B031 /* Engine/InvoiceReminders.swift in Sources */,
 				B032 /* Views/Invoices/InvoiceSettingsView.swift in Sources */,
 				B033 /* Views/Invoices/InvoiceHomeCards.swift in Sources */,
+				B035 /* CaseAttributes.swift in Sources */,
+				B039 /* App/CaseAlerts.swift in Sources */,
 				B034 /* App/UITestSupport.swift in Sources */,
 				B014 /* Views/Report/ReportView.swift in Sources */,
 				B015 /* Views/Report/PDFReportGenerator.swift in Sources */,
@@ -422,6 +486,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		SRC03 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B036 /* CaseAttributes.swift in Sources */,
+				B037 /* CaseWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -429,6 +502,12 @@
 			isa = PBXTargetDependency;
 			target = TARGET1 /* AnesPayTracker */;
 			targetProxy = PROXY01 /* PBXContainerItemProxy */;
+		};
+		DEP02 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilter = ios;
+			target = TARGET3 /* CaseLive */;
+			targetProxy = PROXY02 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -568,6 +647,7 @@
 				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = UUYQH2JFZT;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AnesPayTracker/App/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "AnesPay can add your work shifts to your calendar.";
 				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "AnesPay can add your work shifts to your calendar.";
@@ -595,6 +675,7 @@
 				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = UUYQH2JFZT;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AnesPayTracker/App/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "AnesPay can add your work shifts to your calendar.";
 				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "AnesPay can add your work shifts to your calendar.";
@@ -644,6 +725,44 @@
 			};
 			name = Release;
 		};
+		WIDGET_DEBUG /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 8;
+				DEVELOPMENT_TEAM = UUYQH2JFZT;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CaseLive/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.anespay.tracker.CaseLive;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		WIDGET_RELEASE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 8;
+				DEVELOPMENT_TEAM = UUYQH2JFZT;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CaseLive/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.anespay.tracker.CaseLive;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -670,6 +789,15 @@
 			buildConfigurations = (
 				UITCFG_DEBUG /* Debug */,
 				UITCFG_RELEASE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		WIDGETLIST /* Build configuration list for PBXNativeTarget "CaseLive" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				WIDGET_DEBUG /* Debug */,
+				WIDGET_RELEASE /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

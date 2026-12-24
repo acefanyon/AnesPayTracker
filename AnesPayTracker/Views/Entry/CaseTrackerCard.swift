@@ -25,11 +25,11 @@ enum CaseTracker {
     }
 
     /// Starts a case now, creating today's shift at the site if there isn't one.
-    static func startCase(at site: Site, in context: ModelContext, now: Date = Date()) throws {
+    static func startCase(at site: Site, in context: ModelContext, now: Date = Date()) throws -> Bool {
         let shift: Shift
         var isNewShift = false
         if let existing = todaysShift(at: site, now: now) {
-            guard existing.runningCase == nil else { return }
+            guard existing.runningCase == nil else { return false }
             shift = existing
         } else {
             shift = Shift(
@@ -49,8 +49,7 @@ enum CaseTracker {
         }
 
         // A case can't start before the previous one ended.
-        let tappedAt = CaseTimeCalculator.truncatedToMinute(now)
-        let startAt = max(tappedAt, shift.sortedCases.last?.endAt ?? tappedAt)
+        let startAt = max(now, shift.sortedCases.last?.endAt ?? now)
         var cases = shift.cases ?? []
         cases.append(ShiftCase(startAt: startAt, endAt: startAt, isRunning: true))
         apply(cases, to: shift)
@@ -60,10 +59,12 @@ enum CaseTracker {
         }
         syncCalendar(for: shift, isNew: isNewShift)
         try context.save()
+        return true
     }
 
     static func stopRunningCase(on shift: Shift, in context: ModelContext, now: Date = Date()) throws {
         guard var cases = shift.cases, let index = cases.firstIndex(where: \.isRunning) else { return }
+        cases[index].startAt = CaseTimeCalculator.truncatedToMinute(cases[index].startAt)
         let stop = CaseTimeCalculator.truncatedToMinute(now)
         cases[index].endAt = max(stop, cases[index].startAt)
         cases[index].isRunning = false
@@ -141,7 +142,11 @@ struct CaseTrackerCard: View {
                 runningView(shift: shift, running: running)
             } else if let site {
                 Button {
-                    perform { try CaseTracker.startCase(at: site, in: modelContext) }
+                    perform {
+                        if try CaseTracker.startCase(at: site, in: modelContext) {
+                            UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        }
+                    }
                 } label: {
                     Label("Start Case", systemImage: "play.fill")
                         .font(.headline)
@@ -208,25 +213,12 @@ struct CaseTrackerCard: View {
 
     @ViewBuilder
     private func runningView(shift: Shift, running: ShiftCase) -> some View {
-        let number = (shift.sortedCases.firstIndex { $0.id == running.id } ?? 0) + 1
         let hoursRunning = Date().timeIntervalSince(running.startAt) / 3600
         let looksForgotten = hoursRunning > CaseTracker.forgottenAfterHours
 
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Case \(number) running")
-                    .font(.title3.bold())
-                Text("Started \(startLabel(running.startAt))")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if !looksForgotten {
-                Text(running.startAt, style: .timer)
-                    .font(.title3.monospacedDigit())
-                    .foregroundStyle(.green)
-            }
-        }
+        Label("Started \(startLabel(running.startAt)) · Reminders every 15 min", systemImage: "bell")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
 
         if looksForgotten {
             Text("This case has been running a long time. If it was never stopped, enter its real stop time instead of stopping it now.")

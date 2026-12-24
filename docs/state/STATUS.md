@@ -3,6 +3,12 @@
 Last updated: 2026-12-23
 
 
+## 2026-12-23 update (running case alerts)
+
+- Start Case confirms a saved start with a success haptic. A case number and elapsed timer stay above all tabs. Tapping the timer or the Live Activity selects Today. The Live Activity extension uses only the case ID, ordinal and start time. Before the next archive verify provisioning for com.anespay.tracker.CaseLive.
+- Four repeating local requests cover the 15-minute intervals using the four remaining slots alongside the invoice scheduler. The saved running case drives cleanup and recovery. Time is captured to the second for the display and truncated to the minute for pay as before. The iOS Live Activity time limit does not stop reminders.
+- Simulator check passed for start, tab switching, returning by the timer and stop. Observed one Live Activity and four requests with 15-minute spacing during the case, then none. Physical iPhone checks are in C16.
+
 ## 2026-12-23 update (navigation redesign)
 
 - Today replaces Home. Its seven-day chart includes today and the previous six local calendar days. It sums saved shift totals, including bonuses, without invoice-only fees. The Earnings report remains the place to include fees.

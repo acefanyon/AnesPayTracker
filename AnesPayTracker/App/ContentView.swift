@@ -18,6 +18,7 @@ struct ContentView: View {
                 mainContent
             }
         }
+        .modifier(CaseStatus(tab: $selectedTab))
         #if DEBUG
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-PreviewDark") ? .dark : nil)
         #endif

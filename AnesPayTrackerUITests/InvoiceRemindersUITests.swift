@@ -12,6 +12,29 @@ final class InvoiceRemindersUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    @MainActor
+    func test00_RunningCaseAcrossTabs() {
+        let app = launchApp()
+        let start = app.buttons["Start Case"]
+        require(start, in: app, "Start Case should be available")
+        start.tap()
+        allowNotificationsIfAsked()
+        let status = app.buttons["case.status"]
+        require(status, in: app, "The running case should be pinned above Today")
+        XCTAssertTrue(status.label.contains("Case 1"), status.label)
+        screenshot(app, "23 Running case on Today")
+        openTab(app, "Schedule")
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        screenshot(app, "24 Running case on Schedule")
+        status.tap()
+        let stop = app.buttons["Stop Case"]
+        require(stop, in: app, "The case banner should return to Today")
+        stop.tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertFalse(status.exists)
+        screenshot(app, "25 Case stopped")
+    }
+
     /// C14: Home shows the due period; Create opens the form with that
     /// employer and those dates; creating the invoice clears the reminder.
     @MainActor
