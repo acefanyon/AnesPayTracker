@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - "feature/watch-companion-1.2"
       - "hermes/**"
       - "claude/**"
   workflow_dispatch:
@@ -64,3 +65,19 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
             ARCHS=arm64
+
+
+      - name: Verify Watch message protocol
+        if: github.ref_name == 'feature/watch-companion-1.2'
+        run: |
+          set -e
+          swiftc -o "$RUNNER_TEMP/watch_protocol_tests" WatchCompanion/CaseWatchProtocol.swift scripts/swift_tests/watch_protocol/main.swift
+          "$RUNNER_TEMP/watch_protocol_tests"
+
+      - name: Build Watch companion (unsigned simulator)
+        if: github.ref_name == 'feature/watch-companion-1.2'
+        run: |
+          set -o pipefail
+          xcodebuild -project AnesPayTracker.xcodeproj -scheme AnesPayWatch \
+            -destination 'generic/platform=watchOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" ARCHS=arm64 build

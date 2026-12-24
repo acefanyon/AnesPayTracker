@@ -104,6 +104,12 @@ private enum CaseAlerts {
 }
 
 struct CaseStatus: ViewModifier {
+    @MainActor
+    static func refreshSavedCase(in context: ModelContext) async {
+        guard let shifts = try? context.fetch(FetchDescriptor<Shift>(sortBy: [SortDescriptor(\.date, order: .reverse)])) else { return }
+        _ = await CaseAlerts.sync(ActiveCase(shifts.first { $0.isCaseTracked && $0.runningCase != nil }))
+    }
+
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
     @Query(sort: \Shift.date, order: .reverse) private var shifts: [Shift]
@@ -153,7 +159,7 @@ struct CaseStatus: ViewModifier {
             content
         }
         .onOpenURL { url in
-            if url.scheme == "anespay", url.host == "case" { tab = .today }
+            if url.scheme == "anespaylab", url.host == "case" { tab = .today }
         }
         .onChange(of: phase) { _, phase in
             if phase == .active { refresh += 1 }

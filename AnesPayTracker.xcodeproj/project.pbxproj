@@ -48,6 +48,11 @@
 		B039 /* App/CaseAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A038 /* App/CaseAlerts.swift */; };
 		V001 /* InvoiceRemindersUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = U001 /* InvoiceRemindersUITests.swift */; };
 		V002 /* UITestHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = U002 /* UITestHelpers.swift */; };
+		B040 /* App/WatchCaseBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A040 /* App/WatchCaseBridge.swift */; };
+		B041 /* CaseWatchProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = A041 /* CaseWatchProtocol.swift */; };
+		B042 /* CaseWatchProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = A041 /* CaseWatchProtocol.swift */; };
+		B043 /* WatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A042 /* WatchApp.swift */; };
+		B044 /* AnesPayWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = PROD4 /* AnesPayWatch.app */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -65,6 +70,13 @@
 			remoteGlobalIDString = TARGET3;
 			remoteInfo = CaseLive;
 		};
+		PROXY03 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = PROJECT /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = TARGET4;
+			remoteInfo = AnesPayWatch;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -77,6 +89,15 @@
 				B038 /* CaseLive.appex in Embed App Extensions */,
 			);
 			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		WATCHEMBED /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = ( B044 /* AnesPayWatch.app in Embed Watch Content */, );
+			name = "Embed Watch Content";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -126,6 +147,10 @@
 		PROD3 /* CaseLive.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CaseLive.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		U001 /* InvoiceRemindersUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvoiceRemindersUITests.swift; sourceTree = "<group>"; };
 		U002 /* UITestHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestHelpers.swift; sourceTree = "<group>"; };
+		A040 /* App/WatchCaseBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/WatchCaseBridge.swift; sourceTree = "<group>"; };
+		A041 /* CaseWatchProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaseWatchProtocol.swift; sourceTree = "<group>"; };
+		A042 /* WatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchApp.swift; sourceTree = "<group>"; };
+		PROD4 /* AnesPayWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AnesPayWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -143,6 +168,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		FW04 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -154,6 +180,7 @@
 				A003 /* App/Theme.swift */,
 				A038 /* App/CaseAlerts.swift */,
 				A039 /* App/Info.plist */,
+				A040 /* App/WatchCaseBridge.swift */,
 				A034 /* App/UITestSupport.swift */,
 			);
 			name = App;
@@ -248,6 +275,7 @@
 			children = (
 				PROD1 /* AnesPayTracker.app */,
 				PROD3 /* CaseLive.appex */,
+				PROD4 /* AnesPayWatch.app */,
 				PROD2 /* AnesPayTrackerUITests.xctest */,
 			);
 			name = Products;
@@ -279,6 +307,7 @@
 			children = (
 				APPGRP /* AnesPayTracker */,
 				CASEGRP /* CaseLive */,
+				WATCHGRP /* WatchCompanion */,
 				UITESTGRP /* AnesPayTrackerUITests */,
 				PRODGRP /* Products */,
 			);
@@ -324,6 +353,12 @@
 			name = Views;
 			sourceTree = "<group>";
 		};
+		WATCHGRP /* WatchCompanion */ = {
+			isa = PBXGroup;
+			children = ( A041 /* CaseWatchProtocol.swift */, A042 /* WatchApp.swift */, );
+			path = WatchCompanion;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -334,12 +369,14 @@
 				SRC01 /* Sources */,
 				FW01 /* Frameworks */,
 				EMBED /* Embed App Extensions */,
+				WATCHEMBED /* Embed Watch Content */,
 				RES01 /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				DEP02 /* PBXTargetDependency */,
+				DEP03 /* PBXTargetDependency */,
 			);
 			name = AnesPayTracker;
 			productName = AnesPayTracker;
@@ -377,6 +414,17 @@
 			productReference = PROD3 /* CaseLive.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		TARGET4 /* AnesPayWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = WATCHLIST /* Build configuration list for PBXNativeTarget "AnesPayWatch" */;
+			buildPhases = ( SRC04 /* Sources */, FW04 /* Frameworks */, RES04 /* Resources */, );
+			buildRules = ();
+			dependencies = ();
+			name = AnesPayWatch;
+			productName = AnesPayWatch;
+			productReference = PROD4 /* AnesPayWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -412,6 +460,7 @@
 				TARGET1 /* AnesPayTracker */,
 				TARGET2 /* AnesPayTrackerUITests */,
 				TARGET3 /* CaseLive */,
+				TARGET4 /* AnesPayWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -432,6 +481,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		RES04 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -469,6 +519,8 @@
 				B033 /* Views/Invoices/InvoiceHomeCards.swift in Sources */,
 				B035 /* CaseAttributes.swift in Sources */,
 				B039 /* App/CaseAlerts.swift in Sources */,
+				B040 /* App/WatchCaseBridge.swift in Sources */,
+				B041 /* CaseWatchProtocol.swift in Sources */,
 				B034 /* App/UITestSupport.swift in Sources */,
 				B014 /* Views/Report/ReportView.swift in Sources */,
 				B015 /* Views/Report/PDFReportGenerator.swift in Sources */,
@@ -495,6 +547,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		SRC04 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( B042 /* CaseWatchProtocol.swift in Sources */, B043 /* WatchApp.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -508,6 +561,12 @@
 			platformFilter = ios;
 			target = TARGET3 /* CaseLive */;
 			targetProxy = PROXY02 /* PBXContainerItemProxy */;
+		};
+		DEP03 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilter = ios;
+			target = TARGET4 /* AnesPayWatch */;
+			targetProxy = PROXY03 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -656,9 +715,10 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.anespay.tracker;
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]" = maccatalyst.com.anespay.tracker;
+				MARKETING_VERSION = 1.2;
+				INFOPLIST_KEY_CFBundleDisplayName = "AnesPay Lab";
+				PRODUCT_BUNDLE_IDENTIFIER = com.anespay.tracker.watchlab;
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]" = maccatalyst.com.anespay.tracker.watchlab;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTS_MACCATALYST = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -684,9 +744,10 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.anespay.tracker;
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]" = maccatalyst.com.anespay.tracker;
+				MARKETING_VERSION = 1.2;
+				INFOPLIST_KEY_CFBundleDisplayName = "AnesPay Lab";
+				PRODUCT_BUNDLE_IDENTIFIER = com.anespay.tracker.watchlab;
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]" = maccatalyst.com.anespay.tracker.watchlab;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTS_MACCATALYST = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -701,7 +762,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.anespay.tracker.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.anespay.tracker.watchlab.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
@@ -716,7 +777,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.anespay.tracker.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.anespay.tracker.watchlab.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
@@ -735,8 +796,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CaseLive/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.anespay.tracker.CaseLive;
+				MARKETING_VERSION = 1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.anespay.tracker.watchlab.CaseLive;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
@@ -754,12 +815,58 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CaseLive/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.anespay.tracker.CaseLive;
+				MARKETING_VERSION = 1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.anespay.tracker.watchlab.CaseLive;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		WATCH_DEBUG /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 8;
+				DEVELOPMENT_TEAM = UUYQH2JFZT;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "AnesPay Lab";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.anespay.tracker.watchlab;
+				MARKETING_VERSION = 1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.anespay.tracker.watchlab.watchapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		WATCH_RELEASE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 8;
+				DEVELOPMENT_TEAM = UUYQH2JFZT;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "AnesPay Lab";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.anespay.tracker.watchlab;
+				MARKETING_VERSION = 1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.anespay.tracker.watchlab.watchapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
 			};
 			name = Release;
 		};
@@ -799,6 +906,12 @@
 				WIDGET_DEBUG /* Debug */,
 				WIDGET_RELEASE /* Release */,
 			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		WATCHLIST /* Build configuration list for PBXNativeTarget "AnesPayWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = ( WATCH_DEBUG /* Debug */, WATCH_RELEASE /* Release */, );
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};

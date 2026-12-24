@@ -25,7 +25,7 @@ enum CaseTracker {
     }
 
     /// Starts a case now, creating today's shift at the site if there isn't one.
-    static func startCase(at site: Site, in context: ModelContext, now: Date = Date()) throws -> Bool {
+    static func startCase(at site: Site, in context: ModelContext, now: Date = Date(), caseID: UUID = UUID()) throws -> Bool {
         let shift: Shift
         var isNewShift = false
         if let existing = todaysShift(at: site, now: now) {
@@ -51,7 +51,7 @@ enum CaseTracker {
         // A case can't start before the previous one ended.
         let startAt = max(now, shift.sortedCases.last?.endAt ?? now)
         var cases = shift.cases ?? []
-        cases.append(ShiftCase(startAt: startAt, endAt: startAt, isRunning: true))
+        cases.append(ShiftCase(id: caseID, startAt: startAt, endAt: startAt, isRunning: true))
         apply(cases, to: shift)
 
         if isNewShift, let employer = site.employer {

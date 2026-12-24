@@ -35,7 +35,7 @@ def main() -> int:
     require("selectDefaultSiteIfNeeded" in add_shift, "Add Shift should default to an available site instead of appearing blank", failures)
     require("No sites configured" in add_shift, "Add Shift needs a visible empty state if no sites are available", failures)
 
-    require("MARKETING_VERSION = 1.1;" in project, "Next TestFlight-visible version should be 1.1", failures)
+    require("MARKETING_VERSION = 1.2;" in project, "Watch lab version should be 1.2", failures)
     build_numbers = [int(n) for n in re.findall(r"CURRENT_PROJECT_VERSION = (\d+);", project)]
     require(bool(build_numbers) and min(build_numbers) >= 3, "TestFlight build number must stay above the expired builds (>= 3)", failures)
 

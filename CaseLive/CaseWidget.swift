@@ -22,7 +22,7 @@ struct CaseWidget: Widget {
             .padding()
             .foregroundStyle(.white)
             .activityBackgroundTint(Color(red: 0.04, green: 0.16, blue: 0.23))
-            .widgetURL(URL(string: "anespay://case"))
+            .widgetURL(URL(string: "anespaylab://case"))
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -46,7 +46,7 @@ struct CaseWidget: Widget {
             } minimal: {
                 Image(systemName: "waveform.path.ecg").foregroundStyle(.mint)
             }
-            .widgetURL(URL(string: "anespay://case"))
+            .widgetURL(URL(string: "anespaylab://case"))
         }
     }
 }

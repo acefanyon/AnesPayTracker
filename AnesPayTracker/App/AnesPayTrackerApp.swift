@@ -44,6 +44,9 @@ struct AnesPayTrackerApp: App {
             // Development/demo seed data only.
             SeedData.insertIfNeeded(into: container.mainContext)
             #endif
+            #if os(iOS) && !targetEnvironment(macCatalyst)
+            WatchCaseBridge.shared.activate(container)
+            #endif
         } catch {
             modelContainer = nil
             startupError = String(describing: error)
@@ -73,6 +76,9 @@ struct AnesPayTrackerApp: App {
         WindowGroup {
             if let modelContainer {
                 ContentView()
+                    #if os(iOS) && !targetEnvironment(macCatalyst)
+                    .modifier(WatchCasePublishing())
+                    #endif
                     .modelContainer(modelContainer)
             } else {
                 StoreOpenFailedView(details: startupError ?? "Unknown error")
