@@ -118,60 +118,60 @@ struct CaseStatus: ViewModifier {
 
     func body(content: Content) -> some View {
         let active = ActiveCase(shifts.first { $0.isCaseTracked && $0.runningCase != nil })
-        content
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if let active {
-                    VStack(spacing: 4) {
-                        Button { tab = .today } label: {
-                            HStack {
-                                Label("Case \(active.number)", systemImage: "waveform.path.ecg")
-                                Spacer()
-                                Text(active.start, style: .timer)
-                                    .monospacedDigit()
-                                    .multilineTextAlignment(.trailing)
-                                    .accessibilityIdentifier("case.elapsed")
-                            }
-                            .font(.headline)
-                            .foregroundStyle(Color.accent)
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
+        VStack(spacing: 0) {
+            if let active {
+                VStack(spacing: 4) {
+                    Button { tab = .today } label: {
+                        HStack {
+                            Label("Case \(active.number)", systemImage: "waveform.path.ecg")
+                            Spacer()
+                            Text(active.start, style: .timer)
+                                .monospacedDigit()
+                                .multilineTextAlignment(.trailing)
+                                .accessibilityIdentifier("case.elapsed")
                         }
-                        .accessibilityHint("Shows Today")
-                        .accessibilityIdentifier("case.status")
-                        if let notice {
-                            Button {
-                                if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                                    openURL(url)
-                                }
-                            } label: {
-                                Label(notice, systemImage: "bell.slash").font(.footnote).frame(minHeight: 44)
+                        .font(.headline)
+                        .foregroundStyle(Color.accent)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityHint("Shows Today")
+                    .accessibilityIdentifier("case.status")
+                    if let notice {
+                        Button {
+                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                                openURL(url)
                             }
+                        } label: {
+                            Label(notice, systemImage: "bell.slash").font(.footnote).frame(minHeight: 44)
                         }
                     }
-                    .padding(.horizontal)
-                    .background(.regularMaterial)
                 }
+                .padding(.horizontal)
+                .background(.regularMaterial)
             }
-            .onOpenURL { url in
-                if url.scheme == "anespay", url.host == "case" { tab = .today }
-            }
-            .onChange(of: phase) { _, phase in
-                if phase == .active { refresh += 1 }
-            }
-            .task(id: Update(active: active, refresh: refresh)) {
-                let result = await CaseAlerts.sync(active)
-                #if DEBUG
-                if ProcessInfo.processInfo.arguments.contains("-UITestScenario"), !Task.isCancelled {
-                    let requests = await UNUserNotificationCenter.current().pendingNotificationRequests()
-                    let times = requests.filter { $0.identifier.hasPrefix(CaseNotificationDelegate.prefix) }
-                        .compactMap { ($0.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() }.sorted()
-                    print("Case reminder check: active=\(active != nil), dates=\(times)")
-                    #if os(iOS) && !targetEnvironment(macCatalyst)
-                    print("Case Live Activities: \(Activity<CaseAttributes>.activities.count)")
-                    #endif
-                }
+            content
+        }
+        .onOpenURL { url in
+            if url.scheme == "anespay", url.host == "case" { tab = .today }
+        }
+        .onChange(of: phase) { _, phase in
+            if phase == .active { refresh += 1 }
+        }
+        .task(id: Update(active: active, refresh: refresh)) {
+            let result = await CaseAlerts.sync(active)
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-UITestScenario"), !Task.isCancelled {
+                let requests = await UNUserNotificationCenter.current().pendingNotificationRequests()
+                let times = requests.filter { $0.identifier.hasPrefix(CaseNotificationDelegate.prefix) }
+                    .compactMap { ($0.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() }.sorted()
+                print("Case reminder check: active=\(active != nil), dates=\(times)")
+                #if os(iOS) && !targetEnvironment(macCatalyst)
+                print("Case Live Activities: \(Activity<CaseAttributes>.activities.count)")
                 #endif
-                if !Task.isCancelled { notice = result }
             }
+            #endif
+            if !Task.isCancelled { notice = result }
+        }
     }
 }

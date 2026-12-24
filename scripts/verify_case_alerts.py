@@ -17,7 +17,7 @@ assert "compactTrailing:" in widget and "style: .timer" in widget
 assert "dismissalPolicy: .immediate" in alerts
 assert "if try CaseTracker.startCase" in tracker and "notificationOccurred(.success)" in tracker
 assert "CaseStatus(tab:" in (app / "App/ContentView.swift").read_text()
-assert "runningCase" in alerts and ".safeAreaInset(edge: .top" in alerts
+assert "runningCase" in alerts and 'accessibilityIdentifier("case.status")' in alerts
 assert 'prefix = "running-case."' in alerts
 assert "maximumPending = 60" in invoice
 assert "for index in 0..<4" in alerts and "Double(index + 1) * 15 * 60" in alerts

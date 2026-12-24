@@ -22,6 +22,8 @@ final class InvoiceRemindersUITests: XCTestCase {
         let status = app.buttons["case.status"]
         require(status, in: app, "The running case should be pinned above Today")
         XCTAssertTrue(status.label.contains("Case 1"), status.label)
+        XCTAssertTrue(app.navigationBars["Today"].buttons["Settings"].isHittable)
+        XCTAssertTrue(app.navigationBars["Today"].buttons["Add Shift"].isHittable)
         screenshot(app, "23 Running case on Today")
         openTab(app, "Schedule")
         XCTAssertTrue(status.waitForExistence(timeout: 5))
