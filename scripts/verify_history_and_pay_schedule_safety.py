@@ -47,7 +47,7 @@ checks = {
     ),
     "Employer should define when pay periods are reliable": (
         "var hasReliablePayPeriods: Bool" in MODELS
-        and "payCadence == .monthly || payPeriodEndAnchorDate != nil" in MODELS
+        and "payCadence == .monthly || payCadence == .semiMonthly || payPeriodEndAnchorDate != nil" in MODELS
     ),
     "Home must not show guessed work-period dates": "if employer.hasReliablePayPeriods {" in HOME,
     "Pay Periods must flag guessed dates": (

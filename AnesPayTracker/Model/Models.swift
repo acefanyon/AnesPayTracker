@@ -88,11 +88,11 @@ final class Employer {
     }
 
     /// Whether `StreakEngine.payPeriodBounds` reflects this employer's real
-    /// schedule. Monthly periods are calendar months. Weekly, biweekly and
+    /// schedule. Monthly and semi-monthly periods follow the calendar. Weekly, biweekly and
     /// custom cadences need a known pay-period end date; without one the
     /// engine falls back to guessed (Monday- or Jan-1-based) periods.
     var hasReliablePayPeriods: Bool {
-        payCadence == .monthly || payPeriodEndAnchorDate != nil
+        payCadence == .monthly || payCadence == .semiMonthly || payPeriodEndAnchorDate != nil
     }
 
     /// Sites where shifts are entered as a list of cases.
@@ -100,10 +100,9 @@ final class Employer {
         sites.filter(\.tracksCaseTime).sorted { $0.name < $1.name }
     }
 
-    /// Both paycheck anchors are set, so paydays can be computed. Same rule
-    /// the Paycheck Estimator report uses.
-    var hasPaycheckAnchors: Bool {
-        payPeriodEndAnchorDate != nil && paycheckAnchorDate != nil
+    /// Paydays are known from the calendar or a configured pair of anchors.
+    var hasPaycheckSchedule: Bool {
+        payCadence == .semiMonthly || (payPeriodEndAnchorDate != nil && paycheckAnchorDate != nil)
     }
 
     func activateOnlyStreakRule(_ selectedRule: StreakRule) {
@@ -607,14 +606,17 @@ struct PaycheckAggregationRow: Identifiable {
 enum PayCadence: String, Codable, CaseIterable {
     case weekly = "Weekly"
     case biweekly = "Biweekly"
+    case semiMonthly = "Semi-monthly"
     case monthly = "Monthly"
     case custom = "Custom"
+
+    static let semiMonthlyDescription = "Work from the 1st–14th is paid on the 15th. Work from the 15th through the last day of the month is paid on the 1st of the next month."
 
     func periodLengthDays(customDays: Int?) -> Int? {
         switch self {
         case .weekly: return 7
         case .biweekly: return 14
-        case .monthly: return nil
+        case .monthly, .semiMonthly: return nil
         case .custom: return max(1, customDays ?? 14)
         }
     }

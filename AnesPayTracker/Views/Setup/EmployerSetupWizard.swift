@@ -284,8 +284,8 @@ struct EmployerSetupWizard: View {
                 name: employerName.trimmingCharacters(in: .whitespacesAndNewlines),
                 payCadence: payCadence,
                 customCadenceDays: payCadence == .custom ? customCadenceDays : nil,
-                payPeriodEndAnchorDate: usesPaycheckAnchor ? payPeriodEndAnchorDate : nil,
-                paycheckAnchorDate: usesPaycheckAnchor ? paycheckAnchorDate : nil,
+                payPeriodEndAnchorDate: usesPaycheckAnchor && payCadence != .semiMonthly ? payPeriodEndAnchorDate : nil,
+                paycheckAnchorDate: usesPaycheckAnchor && payCadence != .semiMonthly ? paycheckAnchorDate : nil,
                 defaultOnCallAmount: defaultOnCallAmount
             )
 
@@ -304,8 +304,8 @@ struct EmployerSetupWizard: View {
         employer.name = employerName.trimmingCharacters(in: .whitespacesAndNewlines)
         employer.payCadence = payCadence
         employer.customCadenceDays = payCadence == .custom ? customCadenceDays : nil
-        employer.payPeriodEndAnchorDate = usesPaycheckAnchor ? payPeriodEndAnchorDate : nil
-        employer.paycheckAnchorDate = usesPaycheckAnchor ? paycheckAnchorDate : nil
+        employer.payPeriodEndAnchorDate = usesPaycheckAnchor && payCadence != .semiMonthly ? payPeriodEndAnchorDate : nil
+        employer.paycheckAnchorDate = usesPaycheckAnchor && payCadence != .semiMonthly ? paycheckAnchorDate : nil
         employer.defaultOnCallAmount = defaultOnCallAmount
         employer.paysCaseTimeOnly = paysCaseTimeOnly
         employer.dailyMinimumHours = paysCaseTimeOnly && usesDailyMinimum ? dailyMinimumHours : nil
@@ -649,7 +649,7 @@ struct EmployerInfoStep: View {
                         Text($0.rawValue).tag($0)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
 
                 if payCadence == .custom {
                     HStack {
@@ -661,28 +661,36 @@ struct EmployerInfoStep: View {
             }
 
             WizardField(label: "Paycheck Schedule") {
-                VStack(alignment: .leading, spacing: 12) {
-                    Toggle("Use paycheck calendar anchors", isOn: $usesPaycheckAnchor)
-
-                    if usesPaycheckAnchor {
-                        DatePicker("Known pay period end date", selection: $payPeriodEndAnchorDate, displayedComponents: .date)
-                            .datePickerStyle(.compact)
-
-                        DatePicker("Paycheck date for that period", selection: $paycheckAnchorDate, displayedComponents: .date)
-                            .datePickerStyle(.compact)
-
-                        Text("Example: if the work period is June 7–20 and that period pays on June 26, enter June 20 as the period end and June 26 as the paycheck date. Future periods keep that same offset.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Label(
-                            payCadence == .monthly
-                                ? "Recommended. Without these dates the app can't show paydays or estimate paychecks. Use any pay stub: the period's end date and the date it was paid."
-                                : "Recommended. Without these dates the app has to guess your pay periods, which will likely be off by days, and it can't show paydays or estimate paychecks. Use any pay stub: the period's end date and the date it was paid.",
-                            systemImage: "exclamationmark.triangle"
-                        )
+                if payCadence == .semiMonthly {
+                    Label(PayCadence.semiMonthlyDescription, systemImage: "calendar")
+                        .font(.subheadline)
+                    Text("Paydays use calendar dates, including weekends and holidays.")
                         .font(.footnote)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.secondary)
+                } else {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Toggle("Use paycheck calendar anchors", isOn: $usesPaycheckAnchor)
+
+                        if usesPaycheckAnchor {
+                            DatePicker("Known pay period end date", selection: $payPeriodEndAnchorDate, displayedComponents: .date)
+                                .datePickerStyle(.compact)
+
+                            DatePicker("Paycheck date for that period", selection: $paycheckAnchorDate, displayedComponents: .date)
+                                .datePickerStyle(.compact)
+
+                            Text("Example: if the work period is June 7–20 and that period pays on June 26, enter June 20 as the period end and June 26 as the paycheck date. Future periods keep that same offset.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Label(
+                                payCadence == .monthly
+                                    ? "Recommended. Without these dates the app can't show paydays or estimate paychecks. Use any pay stub: the period's end date and the date it was paid."
+                                    : "Recommended. Without these dates the app has to guess your pay periods, which will likely be off by days, and it can't show paydays or estimate paychecks. Use any pay stub: the period's end date and the date it was paid.",
+                                systemImage: "exclamationmark.triangle"
+                            )
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                        }
                     }
                 }
             }
@@ -1237,7 +1245,9 @@ struct WizardReviewStep: View {
 
             ReviewRow(label: "Employer", value: employerName)
             ReviewRow(label: "Pay Cadence", value: payCadence.rawValue)
-            if usesPaycheckAnchor {
+            if payCadence == .semiMonthly {
+                ReviewRow(label: "Paycheck Calendar", value: "1st & 15th of each month")
+            } else if usesPaycheckAnchor {
                 ReviewRow(label: "Pay Period End Anchor", value: payPeriodEndAnchorDate.formatted(date: .abbreviated, time: .omitted))
                 ReviewRow(label: "Paycheck Date Anchor", value: paycheckAnchorDate.formatted(date: .abbreviated, time: .omitted))
             } else {

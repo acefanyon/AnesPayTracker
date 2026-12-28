@@ -43,14 +43,16 @@ struct ReportView: View {
             return (cal.startOfDay(for: customStart), cal.endOfDay(for: customEnd))
         case .thisPayPeriod:
             if let emp = selectedEmployer ?? employers.first {
-                return StreakEngine.payPeriodBounds(containing: today, employer: emp)
+                let (start, end) = StreakEngine.payPeriodBounds(containing: today, employer: emp)
+                return (start, cal.endOfDay(for: end))
             }
             return (today, today)
         case .lastPayPeriod:
             if let emp = selectedEmployer ?? employers.first {
                 let (currentStart, _) = StreakEngine.payPeriodBounds(containing: today, employer: emp)
                 let dayBefore = cal.date(byAdding: .day, value: -1, to: currentStart) ?? today
-                return StreakEngine.payPeriodBounds(containing: dayBefore, employer: emp)
+                let (start, end) = StreakEngine.payPeriodBounds(containing: dayBefore, employer: emp)
+                return (start, cal.endOfDay(for: end))
             }
             return (today, today)
         }
@@ -118,7 +120,7 @@ struct ReportView: View {
         let (start, end) = currentPaycheckBounds
         return allShifts
             .filter(matchesEmployerAndSite)
-            .filter { $0.site?.employer?.paycheckAnchorDate != nil && $0.site?.employer?.payPeriodEndAnchorDate != nil }
+            .filter { $0.site?.employer?.hasPaycheckSchedule == true }
             .flatMap { StreakEngine.paycheckAggregationRows(for: $0) }
             .filter { $0.paycheckDate >= start && $0.paycheckDate <= end }
             .sorted { lhs, rhs in
@@ -151,7 +153,7 @@ struct ReportView: View {
 
     var employersMissingPaycheckAnchor: [Employer] {
         let relevant = selectedEmployer.map { [$0] } ?? employers
-        return relevant.filter { $0.paycheckAnchorDate == nil || $0.payPeriodEndAnchorDate == nil }
+        return relevant.filter { !$0.hasPaycheckSchedule }
     }
 
     var body: some View {
@@ -258,7 +260,7 @@ struct ReportView: View {
     @ViewBuilder private var paycheckEstimatorBody: some View {
         ReportRangeContextCard(
             title: paycheckDateRange.rawValue,
-            subtitle: "Estimated paycheck dates in this range. Rows are grouped by the paycheck where the aggregate should appear, using each employer's known pay-period end date and actual paycheck date anchor.",
+            subtitle: "Estimated paycheck dates in this range. Rows are grouped by the paycheck where the aggregate should appear, using each employer’s configured pay schedule.",
             startDate: currentPaycheckBounds.0,
             endDate: currentPaycheckBounds.1
         )
@@ -936,7 +938,7 @@ struct PaycheckAnchorWarningCard: View {
             Label("Paycheck anchor needed", systemImage: "exclamationmark.triangle.fill")
                 .font(.headline)
                 .foregroundStyle(.orange)
-            Text("The paycheck estimator only includes employers with a known pay-period end date and actual paycheck date. Configure both anchors in Employer setup for: \(employers.map(\.name).joined(separator: ", ")).")
+            Text("The paycheck estimator only includes employers with a configured paycheck schedule. Configure both anchors in Employer setup for: \(employers.map(\.name).joined(separator: ", ")).")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }

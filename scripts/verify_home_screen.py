@@ -37,7 +37,7 @@ checks = {
         ".totalPay" in HOME and "baseAmount" not in HOME and "multiplier" not in HOME
     ),
     "Payday cards should require both paycheck anchors (same rule as the report)": (
-        "if employer.hasPaycheckAnchors {" in HOME and "PayScheduleReminderRow(" in HOME
+        "if employer.hasPaycheckSchedule {" in HOME and "PayScheduleReminderRow(" in HOME
     ),
     "Missing pay-schedule setup should be a compact row that opens the employer editor": (
         "struct PayScheduleReminderRow" in HOME and "EmployerSetupWizard(mode: .edit, sourceEmployer: employer)" in HOME

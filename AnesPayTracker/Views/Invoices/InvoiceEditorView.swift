@@ -460,13 +460,13 @@ struct InvoiceEditorView: View {
             .map(\.date)
         periodStart = unbilledDates.min() ?? today
         periodEnd = today
-        hasDueDate = employer.hasPaycheckAnchors
+        hasDueDate = employer.hasPaycheckSchedule
         updateDueDate(for: employer)
     }
 
     /// Suggests the payday for the last service date when the employer's paydays are known.
     private func updateDueDate(for employer: Employer) {
-        guard employer.hasPaycheckAnchors else { return }
+        guard employer.hasPaycheckSchedule else { return }
         dueOn = StreakEngine.paycheckDate(for: periodEnd, employer: employer)
     }
 

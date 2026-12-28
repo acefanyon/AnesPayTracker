@@ -223,9 +223,9 @@ struct EmployerPayOverview: View {
             // Without a known period end date the engine's period dates are
             // guesses, so don't present them as fact.
             if employer.hasReliablePayPeriods {
-                CurrentWorkPeriodCard(employer: employer, showsPaycheckDate: employer.hasPaycheckAnchors)
+                CurrentWorkPeriodCard(employer: employer, showsPaycheckDate: employer.hasPaycheckSchedule)
             }
-            if employer.hasPaycheckAnchors {
+            if employer.hasPaycheckSchedule {
                 NextPaycheckCard(employer: employer)
             } else {
                 PayScheduleReminderRow(
