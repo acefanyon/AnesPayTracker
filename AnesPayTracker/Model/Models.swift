@@ -217,6 +217,23 @@ final class Site {
     }
 }
 
+// MARK: - Watch delivery receipt (lab only)
+
+/// Saved in the same transaction as the case. A replay never creates a second
+/// case, even if the original case has since been edited or deleted.
+@Model
+final class WatchCaseReceipt {
+    var commandID: UUID = UUID()
+    var commandData: Data = Data()
+    var resultRaw: String = "saved"
+    var errorMessage: String?
+
+    init(commandID: UUID, commandData: Data) {
+        self.commandID = commandID
+        self.commandData = commandData
+    }
+}
+
 // MARK: - Shift
 
 @Model

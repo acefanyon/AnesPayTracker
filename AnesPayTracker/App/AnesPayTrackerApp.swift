@@ -61,6 +61,7 @@ struct AnesPayTrackerApp: App {
         CustomBonusType.self,
         ContactPerson.self,
         Invoice.self,
+        WatchCaseReceipt.self,
     ])
 
     private static func makeContainer() throws -> ModelContainer {

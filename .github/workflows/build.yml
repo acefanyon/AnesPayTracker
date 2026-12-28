@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    name: Verify and build (iOS Simulator)
-    runs-on: macos-15
+  verify:
+    name: Verify pay math and Watch queue
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -24,8 +24,8 @@ jobs:
             python3 "$f"
           done
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Show Swift version
+        run: swiftc --version
 
       - name: Run Swift pay-math tests
         run: |
@@ -37,6 +37,24 @@ jobs:
             AnesPayTracker/Engine/InvoiceScheduleMath.swift \
             scripts/swift_tests/pay_math/main.swift
           "$RUNNER_TEMP/pay_math_tests"
+
+      - name: Verify Watch message protocol and persistent outbox
+        if: github.ref_name == 'feature/watch-companion-1.2'
+        run: |
+          set -e
+          swiftc -o "$RUNNER_TEMP/watch_protocol_tests" WatchCompanion/CaseWatchProtocol.swift scripts/swift_tests/watch_protocol/main.swift
+          "$RUNNER_TEMP/watch_protocol_tests"
+
+  build:
+    name: Build iPhone and Watch simulators
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version and SDKs
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
 
       - name: Build for iOS Simulator (no code signing)
         run: |
@@ -66,13 +84,6 @@ jobs:
             DEVELOPMENT_TEAM="" \
             ARCHS=arm64
 
-
-      - name: Verify Watch message protocol
-        if: github.ref_name == 'feature/watch-companion-1.2'
-        run: |
-          set -e
-          swiftc -o "$RUNNER_TEMP/watch_protocol_tests" WatchCompanion/CaseWatchProtocol.swift scripts/swift_tests/watch_protocol/main.swift
-          "$RUNNER_TEMP/watch_protocol_tests"
 
       - name: Build Watch companion (unsigned simulator)
         if: github.ref_name == 'feature/watch-companion-1.2'

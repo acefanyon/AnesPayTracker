@@ -4,79 +4,217 @@ import WatchConnectivity
 
 @MainActor
 final class WatchCaseClient: NSObject, ObservableObject, WCSessionDelegate {
-    @Published var state: WatchCaseState?
-    @Published var connected = false
-    @Published var busy = false
-    @Published var error: String?
-    @Published var verified = false
+    @Published private(set) var outbox = WatchCaseOutbox()
+    @Published private(set) var connected = false
+    @Published private(set) var error: String?
+    @Published private(set) var storageFailed = false
     @Published var selectedSite: UUID?
+    private var inFlight: UUID?
+    private var activated = false
+    private let store = URL.applicationSupportDirectory.appendingPathComponent("WatchCases/outbox-v2.json")
+
+    var state: WatchCaseState? { outbox.projected }
+    var pendingCount: Int { outbox.pending.count }
 
     func activate() {
+        guard !activated else { return }
+        activated = true
+        do { outbox = try WatchCaseDisk.load(from: store) }
+        catch {
+            storageFailed = true
+            self.error = "Could not open saved Watch cases. Do not reinstall; review storage."
+        }
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
     }
 
-    func refresh() { send(WatchCaseCommand(.refresh)) }
-    func send(_ command: WatchCaseCommand) {
-        guard !busy else { return }
-        guard WCSession.default.activationState == .activated, WCSession.default.isReachable else {
-            connected = false
-            verified = false
-            error = "iPhone unavailable. Open AnesPay Lab on your phone."
+    // Publish the new local state only after an atomic file write. A failed
+    // write never signals that a new action or acknowledgment was recorded.
+    @discardableResult
+    private func persist(_ next: WatchCaseOutbox) -> Bool {
+        guard !storageFailed else { return false }
+        do {
+            try WatchCaseDisk.save(next, to: store)
+            outbox = next
+            return true
+        } catch {
+            storageFailed = true
+            self.error = "Could not save Watch cases. Existing pending records were retained."
+            WKInterfaceDevice.current().play(.failure)
+            return false
+        }
+    }
+
+    func start(at site: WatchCaseSite) {
+        let now = Date()
+        record(WatchCaseCommand(.start, siteID: site.id, timestamp: now,
+                                terms: site.terms, serviceDay: Calendar.current.startOfDay(for: now)))
+    }
+
+    func stop(_ running: WatchRunningCase) {
+        record(WatchCaseCommand(.stop, caseID: running.id, expectedStart: running.start))
+    }
+
+    private func record(_ command: WatchCaseCommand) {
+        var next = outbox
+        guard next.append(command) else {
+            error = "Case status or time changed. Review before recording."
+            WKInterfaceDevice.current().play(.failure)
             return
         }
-        connected = true
-        busy = true; error = nil
-        WCSession.default.sendMessage(WatchCaseWire.encode(command), replyHandler: { reply in
-            let decoded = WatchCaseWire.decode(WatchCaseReply.self, reply)
+        guard persist(next) else { return }
+        error = nil
+        // Local recording is distinct from the phone's saved confirmation.
+        WKInterfaceDevice.current().play(command.action == .start ? .start : .stop)
+        synchronize()
+    }
+
+    // SwiftUI can wake the watch app for a queued phone acknowledgment
+    // without presenting its window. Keep the session alive while the pending
+    // delegates persist their messages, bounded by the background time budget.
+    func processBackgroundDelivery() async {
+        activate()
+        let session = WCSession.default
+        for _ in 0..<40 {
+            if Task.isCancelled { return }
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            if session.activationState == .activated && !session.hasContentPending {
+                if let head = outbox.head { enqueue(head) }
+                return
+            }
+        }
+    }
+
+    func synchronize() {
+        guard !storageFailed, outbox.conflict == nil, inFlight == nil,
+              WCSession.default.activationState == .activated else { return }
+        connected = WCSession.default.isReachable
+        if let head = outbox.head {
+            if connected {
+                send(head)
+            } else {
+                enqueue(head)
+            }
+        } else if connected {
+            send(WatchCaseCommand(.refresh))
+        }
+    }
+
+    // The OS queues user info across disconnection/background suspension.
+    // The local file remains the source of truth even after the OS delivers it.
+    private func enqueue(_ command: WatchCaseCommand) {
+        let session = WCSession.default
+        guard session.activationState == .activated,
+              outbox.head?.id == command.id, outbox.conflict == nil,
+              !session.outstandingUserInfoTransfers.contains(where: {
+                  WatchCaseWire.decode(WatchCaseCommand.self, $0.userInfo)?.id == command.id
+              }) else { return }
+        session.transferUserInfo(WatchCaseWire.encode(command))
+    }
+
+    private func send(_ command: WatchCaseCommand) {
+        inFlight = command.id
+        WCSession.default.sendMessage(WatchCaseWire.encode(command), replyHandler: { message in
             Task { @MainActor in
-                self.busy = false
-                guard let decoded, let state = decoded.state else {
-                    self.verified = false
-                    self.error = decoded?.error ?? "Result unknown. Refresh before retrying."
-                    WKInterfaceDevice.current().play(.failure)
+                guard self.inFlight == command.id else { return }
+                self.inFlight = nil
+                guard let reply = WatchCaseWire.decode(WatchCaseReply.self, message),
+                      reply.commandID == command.id else {
+                    self.error = "Save unconfirmed. Recorded actions remain on your Watch."
+                    if command.action != .refresh { self.enqueue(command) }
                     return
                 }
-                self.state = state
-                self.verified = true
-                self.error = decoded.error
-                if command.action != .refresh {
-                    WKInterfaceDevice.current().play(decoded.error == nil ? .success : .failure)
+                if command.action == .refresh {
+                    if let state = reply.state { self.update(state) }
+                    self.error = reply.error
+                    // A tap might have been recorded while refresh was in flight.
+                    if self.outbox.head != nil { self.synchronize() }
+                } else {
+                    self.accept(reply)
                 }
             }
         }, errorHandler: { _ in
             Task { @MainActor in
-                self.busy = false
-                self.verified = false
-                self.error = "Result unknown. Refresh before retrying."
-                WKInterfaceDevice.current().play(.failure)
+                guard self.inFlight == command.id else { return }
+                self.inFlight = nil
+                self.connected = WCSession.default.isReachable
+                self.error = "Waiting for iPhone. Recorded actions are retained."
+                if command.action != .refresh { self.enqueue(command) }
+                else if let head = self.outbox.head { self.enqueue(head) }
             }
         })
+    }
+
+    private func update(_ state: WatchCaseState) {
+        var next = outbox
+        next.update(state)
+        // Equality of state ignores timestamp (for SwiftUI); persist if a newer
+        // snapshot is accepted, even if only the stamp changed.
+        if next.base?.generatedAt != outbox.base?.generatedAt || next != outbox {
+            persist(next)
+        }
+    }
+
+    private func accept(_ reply: WatchCaseReply) {
+        guard let head = outbox.head, reply.commandID == head.id else { return }
+        if reply.result == .retry {
+            error = reply.error ?? "Waiting to sync with iPhone."
+            return
+        }
+        var next = outbox
+        guard next.receive(reply), persist(next) else { return }
+        if inFlight == head.id { inFlight = nil }
+        // A direct reply may beat an already queued background delivery.
+        // Cancellation is an optimization; the phone's receipt handles replay.
+        for transfer in WCSession.default.outstandingUserInfoTransfers
+            where WatchCaseWire.decode(WatchCaseCommand.self, transfer.userInfo)?.id == head.id {
+            transfer.cancel()
+        }
+        error = reply.error
+        WKInterfaceDevice.current().play(reply.result == .saved ? .success : .failure)
+        if reply.result == .saved, outbox.head != nil { synchronize() }
+    }
+
+    func markReviewed() {
+        var next = outbox
+        next.markReviewed()
+        if persist(next) { error = nil; synchronize() }
     }
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         Task { @MainActor in
             self.connected = session.isReachable
             if let cached = WatchCaseWire.decode(WatchCaseState.self, session.receivedApplicationContext) {
-                self.state = cached
+                self.update(cached)
             }
-            if self.connected { self.refresh() }
+            self.synchronize()
         }
     }
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
         Task { @MainActor in
             self.connected = session.isReachable
-            if !self.connected { self.verified = false }
-            else { self.refresh() }
+            self.synchronize()
         }
     }
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        guard let state = WatchCaseWire.decode(WatchCaseState.self, message) else { return }
+        Task { @MainActor in self.update(state) }
+    }
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
-        guard let updated = WatchCaseWire.decode(WatchCaseState.self, applicationContext) else { return }
+        guard let state = WatchCaseWire.decode(WatchCaseState.self, applicationContext) else { return }
+        Task { @MainActor in self.update(state) }
+    }
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        guard let reply = WatchCaseWire.decode(WatchCaseReply.self, userInfo) else { return }
+        Task { @MainActor in self.accept(reply) }
+    }
+    nonisolated func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: Error?) {
+        guard error != nil, let command = WatchCaseWire.decode(WatchCaseCommand.self, userInfoTransfer.userInfo) else { return }
         Task { @MainActor in
-            // A delayed context can predate a reply. Refresh for current state.
-            if self.connected { self.refresh() }
-            else { self.state = updated; self.verified = false }
+            if self.outbox.head?.id == command.id {
+                self.error = "Transfer interrupted. Pending actions are retained; sync again."
+            }
         }
     }
 }
@@ -89,35 +227,57 @@ struct AnesPayWatchApp: App {
             CaseWatchView(client: client)
                 .task { client.activate() }
         }
+        .backgroundTask(.watchConnectivity) {
+            await client.processBackgroundDelivery()
+        }
     }
 }
 
 struct CaseWatchView: View {
     @ObservedObject var client: WatchCaseClient
     @Environment(\.scenePhase) private var phase
+    @State private var confirmReview = false
+
     private var site: WatchCaseSite? {
         client.state?.sites.first { $0.id == (client.state?.running?.siteID ?? client.selectedSite) }
             ?? (client.state?.sites.count == 1 ? client.state?.sites.first : nil)
     }
-    private var canAct: Bool { client.connected && client.verified && !client.busy }
+    private var status: (String, String, Color) {
+        if client.storageFailed { return ("Storage error", "exclamationmark.triangle.fill", .orange) }
+        if client.outbox.conflict != nil { return ("Review on iPhone", "exclamationmark.triangle.fill", .orange) }
+        if client.pendingCount > 0 { return ("\(client.pendingCount) pending", "clock.arrow.circlepath", .orange) }
+        if !client.connected { return ("Offline", "iphone.slash", .orange) }
+        if client.state == nil { return ("Waiting for iPhone", "arrow.clockwise", .orange) }
+        if client.error != nil { return ("Check sync", "exclamationmark.circle", .orange) }
+        return ("Synced", "checkmark.circle.fill", .green)
+    }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
-                Label(client.verified && client.connected ? "Synced" : "Check iPhone",
-                      systemImage: client.verified && client.connected ? "checkmark.circle.fill" : "iphone.slash")
-                    .font(.caption2)
-                    .foregroundStyle(client.verified && client.connected ? Color.green : Color.orange)
+                HStack(spacing: 4) {
+                    Label(status.0, systemImage: status.1)
+                        .font(.caption2)
+                        .foregroundStyle(status.2)
+                    Spacer(minLength: 0)
+                    Button { client.synchronize() } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Sync with iPhone")
+                    .disabled(client.storageFailed)
+                }
                 if let running = client.state?.running {
-                    Text("Case \(running.number)").font(.headline)
+                    Text(client.pendingCount > 0 ? "Case running" : "Case \(running.number)").font(.headline)
                     Text(running.start, style: .timer).font(.title2.bold().monospacedDigit())
                         .accessibilityLabel("Elapsed case time")
                     Button(role: .destructive) {
-                        client.send(WatchCaseCommand(.stop, caseID: running.id))
+                        client.stop(running)
                     } label: { Label("Stop Case", systemImage: "stop.fill") }
                     .tint(.red)
                     .buttonStyle(.borderedProminent)
-                    .disabled(!canAct)
+                    .disabled(client.storageFailed)
                 } else if let sites = client.state?.sites, !sites.isEmpty {
                     if sites.count > 1 {
                         Picker("Site", selection: $client.selectedSite) {
@@ -129,26 +289,57 @@ struct CaseWatchView: View {
                     }
                     Text("Ready").font(.title3.bold())
                     Button {
-                        if let site { client.send(WatchCaseCommand(.start, siteID: site.id)) }
+                        if let site { client.start(at: site) }
                     } label: { Label("Start Case", systemImage: "play.fill") }
                     .tint(.green)
                     .buttonStyle(.borderedProminent)
-                    .disabled(!canAct || site == nil)
+                    .disabled(client.storageFailed || client.outbox.conflict != nil || site?.terms == nil)
                 } else {
-                    Text("Open AnesPay Lab and set up a case-time site.").font(.caption)
+                    Text("Open AnesPay Lab on iPhone to sync case-time sites.").font(.caption)
                 }
-                if let state = client.state {
-                    Text("\(state.completedToday) cases · \(state.minutesToday) min").font(.caption2).foregroundStyle(.secondary)
+                if let state = client.outbox.base {
+                    Text("\(state.completedToday) cases · \(state.minutesToday) min saved")
+                        .font(.caption2).foregroundStyle(.secondary)
                 }
-                if let error = client.error { Text(error).font(.caption).foregroundStyle(.orange) }
-                Button { client.refresh() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                    .font(.caption)
-                    .disabled(client.busy)
-                if client.busy { ProgressView().accessibilityLabel("Confirming with iPhone") }
+                if let conflict = client.outbox.conflict {
+                    Text(conflict).font(.caption).foregroundStyle(.orange)
+                    ForEach(client.outbox.pending) { command in
+                        VStack(alignment: .leading) {
+                            Text(command.action == .start ? "Start" : "Stop").font(.caption.bold())
+                            Text(command.timestamp.formatted(date: .abbreviated, time: .shortened))
+                                .font(.caption2)
+                            if let id = command.siteID, let item = client.outbox.base?.sites.first(where: { $0.id == id }) {
+                                Text(item.name).font(.caption2)
+                            }
+                        }
+                    }
+                    Button("Mark reviewed") { confirmReview = true }
+                        .font(.caption).disabled(client.storageFailed || client.state?.running != nil)
+                } else if client.pendingCount > 0 {
+                    Text("Recorded here. Waiting for iPhone to save.").font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                if let error = client.error, client.outbox.conflict == nil {
+                    Text(error).font(.caption).foregroundStyle(.orange)
+                }
             }
             .padding(.horizontal, 4)
         }
         .navigationTitle("AnesPay Lab")
-        .onChange(of: phase) { _, phase in if phase == .active { client.refresh() } }
+        .confirmationDialog("Remove reviewed pending records?", isPresented: $confirmReview, titleVisibility: .visible) {
+            Button("I reconciled these on iPhone", role: .destructive) { client.markReviewed() }
+        } message: {
+            Text("Only continue after verifying or manually recording every pending time on iPhone. This clears the Watch queue, not the phone.")
+        }
+        .task(id: phase) {
+            guard phase == .active else { return }
+            // Live pushes are best effort. When the screen is active only,
+            // periodically reconcile with the phone and retry transient errors.
+            while !Task.isCancelled {
+                client.synchronize()
+                do { try await Task.sleep(nanoseconds: 8_000_000_000) }
+                catch { return }
+            }
+        }
     }
 }
