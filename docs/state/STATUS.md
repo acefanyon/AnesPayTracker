@@ -1,6 +1,13 @@
 # AnesPayTracker Status
 
-Last updated: 2026-12-23
+Last updated: 2026-12-28
+
+## 2026-12-28 update (1.1 semi-monthly candidate)
+
+- New opt-in Semi-monthly employer cadence: 1st–14th paid on the 15th, 15th–month end paid on the next 1st. No anchor dates needed; calendar dates, including weekends and holidays. Existing saved shifts, frozen invoice amounts and existing employer cadences are retained. Changing an existing employer’s cadence changes reporting windows; use a versioned employer copy if a new contract should apply forward only.
+- Source version 1.1, build 13. This is the production-bundle candidate, separate from the 1.2 Watch lab. The Watch target/receipt entity are not included. StoreSafety still backs up the database before opening a new build and fails closed.
+- Local static verifiers and all Swift pay-math tests passed. Xcode 27.2 / iPhone 17 (iOS 27.2): version 1.1 (13), existing fictional employer retained Biweekly and previous $2,700 recent-shift total. New fictional employer/site saved as Semi-monthly; $1,000 Dec 28 shift computed Dec 15–31 and Jan 1 payday, and both survived relaunch. Distribution requires confirmation of a current phone backup and release validation.
+
 
 
 ## 2026-12-23 update (running case alerts)

@@ -24,7 +24,7 @@ def main() -> int:
     require("currentPaycheckBounds" in report, "Paycheck estimator must filter by paycheck date range", failures)
     require("paycheckRows" in report and "StreakEngine.paycheckAggregationRows" in report, "Report must use engine aggregation rows", failures)
     require("paycheckDate >= start && $0.paycheckDate <= end" in report, "Estimator rows must be filtered by paycheck date", failures)
-    require("site?.employer?.paycheckAnchorDate != nil" in report, "Estimator must include only anchored employers", failures)
+    require("site?.employer?.hasPaycheckSchedule == true" in report, "Estimator must include only employers with configured paydays", failures)
     require("PaycheckAnchorWarningCard" in report, "Estimator must warn when employer anchors are missing", failures)
     require("PaycheckEstimatorSummaryCard" in report, "Estimator summary card is required", failures)
     require("PaycheckEstimatorBreakdownCard" in report, "Estimator breakdown card is required", failures)

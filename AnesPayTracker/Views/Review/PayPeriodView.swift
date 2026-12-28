@@ -96,7 +96,7 @@ struct PayPeriodView: View {
         
         while current <= latest {
             let (start, end) = StreakEngine.payPeriodBounds(containing: current, employer: employer)
-            let periodShifts = shiftsForEmployer.filter { $0.date >= start && $0.date <= end }
+            let periodShifts = shiftsForEmployer.filter { $0.date >= start && calendar.startOfDay(for: $0.date) <= end }
             
             if !periodShifts.isEmpty {
                 // Avoid duplicates

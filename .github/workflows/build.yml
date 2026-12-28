@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    name: Verify and build (iOS Simulator)
-    runs-on: macos-15
+  verify:
+    name: Verify pay math
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -23,8 +23,8 @@ jobs:
             python3 "$f"
           done
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Show Swift version
+        run: swiftc --version
 
       - name: Run Swift pay-math tests
         run: |
@@ -37,13 +37,22 @@ jobs:
             scripts/swift_tests/pay_math/main.swift
           "$RUNNER_TEMP/pay_math_tests"
 
+  build:
+    name: Build iOS Simulator
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
       - name: Build for iOS Simulator (no code signing)
         run: |
           set -o pipefail
           xcodebuild \
             -project AnesPayTracker.xcodeproj \
-            -target AnesPayTracker \
-            -sdk iphonesimulator \
+            -scheme AnesPayTracker \
+            -destination 'generic/platform=iOS Simulator' \
             -configuration Release \
             build \
             CODE_SIGNING_ALLOWED=NO \
@@ -56,8 +65,8 @@ jobs:
           set -o pipefail
           xcodebuild \
             -project AnesPayTracker.xcodeproj \
-            -target AnesPayTracker \
-            -sdk iphonesimulator \
+            -scheme AnesPayTracker \
+            -destination 'generic/platform=iOS Simulator' \
             -configuration Debug \
             build \
             CODE_SIGNING_ALLOWED=NO \

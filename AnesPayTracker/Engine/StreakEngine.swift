@@ -82,7 +82,7 @@ struct StreakEngine {
         case .payPeriod:
             guard let employer = rule.employer else { return [] }
             let (start, end) = payPeriodBounds(containing: date, employer: employer)
-            return allShifts.filter { $0.date >= start && $0.date <= end }
+            return allShifts.filter { $0.date >= start && calendar.startOfDay(for: $0.date) <= end }
         }
     }
 
@@ -174,8 +174,7 @@ struct StreakEngine {
 
     // MARK: - Pay Period Utilities
 
-    static func payPeriodBounds(containing date: Date, employer: Employer) -> (Date, Date) {
-        let calendar = Calendar.current
+    static func payPeriodBounds(containing date: Date, employer: Employer, calendar: Calendar = .current) -> (Date, Date) {
         let target = calendar.startOfDay(for: date)
 
         if let anchored = anchoredPayPeriodBounds(containing: target, employer: employer, calendar: calendar) {
@@ -200,6 +199,9 @@ struct StreakEngine {
             let end = calendar.date(byAdding: .day, value: 13, to: start) ?? target
             return (start, end)
 
+        case .semiMonthly:
+            return PaycheckDateMath.semiMonthlyPeriodBounds(containing: target, calendar: calendar)
+
         case .monthly:
             var comps = calendar.dateComponents([.year, .month], from: target)
             let start = calendar.date(from: comps) ?? target
@@ -221,7 +223,10 @@ struct StreakEngine {
     }
 
     static func paycheckDate(for serviceDate: Date, employer: Employer, calendar: Calendar = .current) -> Date {
-        let (_, periodEnd) = payPeriodBounds(containing: serviceDate, employer: employer)
+        if employer.payCadence == .semiMonthly {
+            return PaycheckDateMath.semiMonthlyPaycheckDate(for: serviceDate, calendar: calendar)
+        }
+        let (_, periodEnd) = payPeriodBounds(containing: serviceDate, employer: employer, calendar: calendar)
 
         // Monthly: keep the month-to-payday pairing the anchors describe
         // (period ending Oct 31 paid Nov 15 → period ending Nov 30 paid Dec 15).
@@ -259,7 +264,7 @@ struct StreakEngine {
     }
 
     static func paycheckAggregationWindow(for serviceDate: Date, employer: Employer, calendar: Calendar = .current) -> (start: Date, end: Date, paycheckDate: Date) {
-        let (start, end) = payPeriodBounds(containing: serviceDate, employer: employer)
+        let (start, end) = payPeriodBounds(containing: serviceDate, employer: employer, calendar: calendar)
         let paycheck = paycheckDate(for: serviceDate, employer: employer, calendar: calendar)
         return (start, end, paycheck)
     }
@@ -325,7 +330,7 @@ struct StreakEngine {
                 return (priorStart, priorEnd)
             }
             return (start, end)
-        case .monthly:
+        case .monthly, .semiMonthly:
             return nil
         }
     }
@@ -341,6 +346,10 @@ struct StreakEngine {
             let daysFromAnchor = calendar.dateComponents([.day], from: anchorDay, to: target).day ?? 0
             let offset = ceilDiv(daysFromAnchor, days)
             return calendar.date(byAdding: .day, value: offset * days, to: anchorDay) ?? target
+        case .semiMonthly:
+            // Semi-monthly paydays are computed before entering this legacy anchor path.
+            let day = calendar.component(.day, from: target)
+            return day == 1 || day == 15 ? target : PaycheckDateMath.semiMonthlyPaycheckDate(for: target, calendar: calendar)
         case .monthly:
             var candidate = anchorDay
             while candidate < target {
@@ -355,6 +364,9 @@ struct StreakEngine {
         case .weekly, .biweekly, .custom:
             let days = employer.payCadence.periodLengthDays(customDays: employer.customCadenceDays) ?? 14
             return calendar.date(byAdding: .day, value: days * count, to: date) ?? date
+        case .semiMonthly:
+            // Fixed calendar paydays have no configurable payment delay.
+            return date
         case .monthly:
             return calendar.date(byAdding: .month, value: count, to: date) ?? date
         }

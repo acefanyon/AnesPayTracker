@@ -230,6 +230,42 @@ check(feeRows[0].siteID, siteID, "day fee keeps site")
 check(feeRows[1].siteID, nil, "invoice fee has no site")
 check(feeRows[1].date, at(2026, 11, 30), "undated fee attributed to end of service period")
 
+// MARK: Semi-monthly employer pay (1st and 15th)
+func checkSemiMonthly(_ service: Date, _ start: Date, _ end: Date, _ payday: Date, _ name: String) {
+    let bounds = PaycheckDateMath.semiMonthlyPeriodBounds(containing: service, calendar: calendar)
+    check(bounds.start, start, name + " start")
+    check(bounds.end, end, name + " end")
+    check(PaycheckDateMath.semiMonthlyPaycheckDate(for: service, calendar: calendar), payday, name + " payday")
+}
+checkSemiMonthly(at(2026, 9, 30, 23, 59, 59), at(2026, 9, 15), at(2026, 9, 30), at(2026, 10, 1), "September 30")
+checkSemiMonthly(at(2026, 10, 1), at(2026, 10, 1), at(2026, 10, 14), at(2026, 10, 15), "October 1")
+checkSemiMonthly(at(2026, 10, 14, 23, 59, 59), at(2026, 10, 1), at(2026, 10, 14), at(2026, 10, 15), "October 14 late")
+checkSemiMonthly(at(2026, 10, 15), at(2026, 10, 15), at(2026, 10, 31), at(2026, 11, 1), "October 15")
+checkSemiMonthly(at(2026, 10, 31, 23, 59, 59), at(2026, 10, 15), at(2026, 10, 31), at(2026, 11, 1), "October 31 late")
+checkSemiMonthly(at(2027, 2, 28), at(2027, 2, 15), at(2027, 2, 28), at(2027, 3, 1), "February non-leap")
+checkSemiMonthly(at(2028, 2, 29), at(2028, 2, 15), at(2028, 2, 29), at(2028, 3, 1), "February leap")
+checkSemiMonthly(at(2026, 12, 31), at(2026, 12, 15), at(2026, 12, 31), at(2027, 1, 1), "Year boundary")
+
+for year in [2026, 2028] {
+    var cursor = at(year, 1, 1)
+    let nextYear = at(year + 1, 1, 1)
+    var count = 0
+    var contiguous = true
+    while cursor < nextYear && count < 25 {
+        let bounds = PaycheckDateMath.semiMonthlyPeriodBounds(containing: cursor, calendar: calendar)
+        contiguous = contiguous && bounds.start == cursor && bounds.end >= cursor
+        cursor = calendar.date(byAdding: .day, value: 1, to: bounds.end)!
+        count += 1
+    }
+    check(count, 24, "\(year) has exactly 24 semi-monthly periods")
+    check(contiguous && cursor == nextYear, true, "\(year) periods cover every day without gaps or overlaps")
+}
+var dstCalendar = Calendar(identifier: .gregorian)
+dstCalendar.timeZone = TimeZone(identifier: "America/New_York")!
+let dstDate = dstCalendar.date(from: DateComponents(year: 2026, month: 3, day: 14, hour: 23))!
+let dstPayday = dstCalendar.date(from: DateComponents(year: 2026, month: 3, day: 15))!
+check(PaycheckDateMath.semiMonthlyPaycheckDate(for: dstDate, calendar: dstCalendar), dstPayday, "Payday remains local midnight over daylight saving")
+
 // MARK: Invoice schedules and reminders
 
 func span(_ y1: Int, _ m1: Int, _ d1: Int, _ y2: Int, _ m2: Int, _ d2: Int) -> InvoicePeriod {

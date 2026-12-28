@@ -139,6 +139,12 @@ struct EmployerDetailSettings: View {
                     }
                 }
 
+                if employer.payCadence == .semiMonthly {
+                    Text(PayCadence.semiMonthlyDescription)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
                 if employer.payCadence == .custom {
                     HStack {
                         Text("Every")
